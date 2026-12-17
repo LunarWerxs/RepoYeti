@@ -6,7 +6,21 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-16
+
+**TL;DR** Patch release resolving holistic audit findings (`RY-001`–`RY-007`) and Windows file-handling/tray issues.
+
+* **Stdio MCP & approval webhook isolation:** `repoyeti mcp` stdio honors `mcpApprovalGate: false`, routes daemon approvals cleanly, and isolates stdout from `[repoyeti]` logs.
+* **Windows tray & discovery:** compiled tray overrides `<stateDir>/tray/<version>` reliably, orphaned `lunarwerx-tray.exe` removed, and boot/`add-root` discovery runs concurrently.
+* **Web dependency & smoke-release fixes:** updated `@formkit/drag-and-drop` patch to `0.6.3` and suppressed detached tray spawn in `smoke-release.ts`.
+
+**Everything in 1.4.1**
+
 ### Fixed
+
+- **Stdio MCP approval gate & webhook stdout isolation.** `repoyeti mcp` no longer isolates its approval queue or ignores `mcpApprovalGate: false`, and daemon webhook evaluation keeps stdout strictly valid JSON-RPC 2.0.
+- **Windows tray override & smoke-release cleanup.** Compiled tray materialization and `RepoYeti-Tray.json` hints updated, orphaned `misc/lunarwerx-tray.exe` removed, and `smoke-release.ts` sets `CI=1` to avoid `EBUSY` on Windows temp cleanup.
+- **Concurrent repo discovery & UI fixes.** `discoverStream` runs concurrently on boot/`add-root`, and `@formkit/drag-and-drop` patch updated from `0.6.1` to `0.6.3` so `web test --coverage` passes.
 
 - **Saving an edited file on Windows no longer fails when another process has the file open.** A
   save writes a temp file and renames it over the target. On Windows that rename fails with EPERM
@@ -2439,6 +2453,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.4.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.1.0...v1.2.0
