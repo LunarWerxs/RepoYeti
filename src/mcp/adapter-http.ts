@@ -8,8 +8,10 @@
  * querying GET /api/repos; the daemon's existing /api/* auth gates the calls (open locally).
  * Response shapes mirror the read/service layers (only the fields we pass through).
  */
-import { get, post, resolveRepo, type ApiError } from "../cli/client.ts";
+import { api, get, post, resolveRepo, type ApiError } from "../cli/client.ts";
+import { APPROVAL_TIMEOUT_MAX_S } from "../approvals.ts";
 import { buildTriageBriefing, type McpBackend, type LogOptions } from "./backend.ts";
+import type { ApprovalBrokerRequest, ApprovalBrokerResult } from "./core.ts";
 
 interface RepoView {
   id: string;
@@ -47,6 +49,35 @@ export async function daemonApprovalWebhookUrl(): Promise<string | null> {
   return typeof status.mcpApprovalWebhookUrl === "string" && status.mcpApprovalWebhookUrl !== ""
     ? status.mcpApprovalWebhookUrl
     : null;
+}
+
+/**
+ * Approval broker for the separate-process stdio MCP server (`repoyeti mcp`).
+ * Reads live daemon policy from GET /api/status (respecting `mcpApprovalGate: false`) and
+ * otherwise delegates to `POST /api/approvals/wait` on the daemon so both webhook mode and
+ * dashboard approvals run inside the daemon (keeping stdio stdout strictly JSON-RPC and
+ * broadcasting SSE / writing SQLite receipts on the daemon).
+ * Combines a fetch timeout strictly above `APPROVAL_TIMEOUT_MAX_S` with any caller `AbortSignal`.
+ */
+export async function httpApprovalBroker(req: ApprovalBrokerRequest): Promise<ApprovalBrokerResult> {
+  if (req.signal?.aborted) {
+    return { outcome: "denied", reason: `${req.tool} approval request aborted` };
+  }
+  const status = await api<{ mcpApprovalGate?: boolean; mcpApprovalWebhookUrl?: string | null }>("/api/status", {
+    signal: req.signal,
+  });
+  if (status.mcpApprovalGate === false) {
+    return { outcome: "approved", args: req.args };
+  }
+  const waitTimeoutMs = (APPROVAL_TIMEOUT_MAX_S + 60) * 1000;
+  const timeoutSignal = AbortSignal.timeout(waitTimeoutMs);
+  const signal = req.signal ? AbortSignal.any([timeoutSignal, req.signal]) : timeoutSignal;
+  const { signal: _signal, ...payload } = req;
+  return api<ApprovalBrokerResult>("/api/approvals/wait", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+  });
 }
 
 export function httpBackend(): McpBackend {

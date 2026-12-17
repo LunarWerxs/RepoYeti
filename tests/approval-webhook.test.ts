@@ -5,17 +5,23 @@
  * denies (fail closed) instead of letting the agent's call through.
  */
 import { test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   setApprovalGateEnabled,
   setApprovalWebhookUrl,
   normalizeApprovalWebhookUrl,
   listPending,
   clearAllPending,
+  requestWebhookVerdict,
   APPROVAL_WEBHOOK_REQID_HEADER,
 } from "../src/approvals.ts";
 import { contextFor } from "../src/mcp/core.ts";
 import { processLine } from "../src/mcp/stdio.ts";
 import type { McpBackend } from "../src/mcp/backend.ts";
+import { useSuiteTimeout } from "./helpers/timeouts.ts";
+
+useSuiteTimeout();
 
 // The policy service under test: each test sets what it answers and reads what it was sent.
 let reply: () => Response = () => Response.json({ decision: "approve" });
@@ -120,16 +126,44 @@ test("the gate fails closed on a non-200, a non-JSON reply, an unknown decision,
 }, 20_000);
 
 // `repoyeti mcp` runs in its own process, where approvals.ts never loaded the URL: the stdio server
-// must ask the daemon (GET /api/status) or a stdio agent's call would skip the policy service.
-test("the stdio server asks the daemon for the webhook URL, so a stdio agent's call reaches the policy service", async () => {
+// must delegate approval waits to the daemon (`POST /api/approvals/wait`) so webhook evaluation
+// happens on the daemon and stdio `stdout` remains pure newline-delimited JSON-RPC 2.0.
+test("the stdio server delegates webhook evaluation to the daemon with zero non-JSON stdout pollution", async () => {
   const daemonCommits: Array<{ message: string }> = [];
+  let waitCalls = 0;
+  const webhookUrl = `http://127.0.0.1:${server.port}/policy`;
   const daemon = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
       const path = new URL(req.url).pathname;
       if (path === "/api/status") {
-        return Response.json({ ok: true, mcpApprovalWebhookUrl: `http://127.0.0.1:${server.port}/policy` });
+        return Response.json({ ok: true, mcpApprovalGate: true, mcpApprovalWebhookUrl: webhookUrl });
+      }
+      if (path === "/api/approvals/wait" && req.method === "POST") {
+        waitCalls += 1;
+        const body = (await req.json()) as {
+          tool: string;
+          repo?: string | null;
+          args?: Record<string, unknown>;
+          rewritable?: string[];
+        };
+        const args = body.args ?? {};
+        const verdict = await requestWebhookVerdict(
+          body.tool,
+          body.repo ?? null,
+          args,
+          body.rewritable ?? Object.keys(args),
+          webhookUrl,
+        );
+        if (verdict.outcome === "denied") {
+          return Response.json({
+            ok: true,
+            outcome: "denied",
+            reason: `${body.tool} was denied by the approval webhook: ${verdict.reason} (request ${verdict.reqId})`,
+          });
+        }
+        return Response.json({ ok: true, outcome: "approved", args: verdict.args });
       }
       if (path === "/api/repos") {
         return Response.json({ ok: true, repos: [{ id: "r1", name: "r1", absPath: "/w/r1", vcs: "git", status: null }] });
@@ -143,7 +177,7 @@ test("the stdio server asks the daemon for the webhook URL, so a stdio agent's c
   });
   const prevBase = process.env.REPOYETI_BASE_URL;
   process.env.REPOYETI_BASE_URL = `http://127.0.0.1:${daemon.port}`;
-  // This process holds no URL, like a real `repoyeti mcp` process: only the daemon knows it.
+  // This process holds no local URL, like a real `repoyeti mcp` process: only the daemon knows it.
   setApprovalWebhookUrl(null);
   const call = (message: string) =>
     processLine(
@@ -165,8 +199,46 @@ test("the stdio server asks the daemon for the webhook URL, so a stdio agent's c
     const rewritten = await call("fix: thing");
     expect(rewritten.result.isError).toBeFalsy();
     expect(daemonCommits.map((c) => c.message)).toEqual(["agent: fix: thing"]);
+    expect(waitCalls).toBe(2);
     expect(received.length).toBe(2);
     expect(listPending().length).toBe(0);
+
+    // Also spawn a real `runStdioMcp()` child process so stdout isolation is verified byte-for-byte:
+    // webhook evaluation occurs on the daemon, so child stdout emits strictly valid JSON-RPC 2.0
+    // with zero `[repoyeti]` log lines.
+    reply = () => Response.json({ decision: "rewrite", args: { message: "stdio: clean stdout" } });
+    const stdioUrl = pathToFileURL(join(import.meta.dir, "..", "src", "mcp", "stdio.ts")).href;
+    const proc = Bun.spawn(
+      [process.execPath, "-e", `import { runStdioMcp } from ${JSON.stringify(stdioUrl)}; await runStdioMcp();`],
+      {
+        cwd: join(import.meta.dir, ".."),
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env, REPOYETI_BASE_URL: `http://127.0.0.1:${daemon.port}` },
+      },
+    );
+    const reqLine = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 7,
+      method: "tools/call",
+      params: { name: "git_commit", arguments: { repo: "r1", message: "fix: child" } },
+    });
+    proc.stdin.write(`${reqLine}\n`);
+    proc.stdin.end();
+    const [stdoutText, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    expect(exitCode).toBe(0);
+    expect(stdoutText).not.toContain("[repoyeti]");
+    const lines = stdoutText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    expect(lines.length).toBe(1);
+    const parsed = JSON.parse(lines[0]!) as { id: number; result: { isError?: boolean } };
+    expect(parsed.id).toBe(7);
+    expect(parsed.result.isError).toBeFalsy();
+    expect(waitCalls).toBe(3);
+    expect(daemonCommits.map((c) => c.message)).toEqual(["agent: fix: thing", "stdio: clean stdout"]);
   } finally {
     if (prevBase === undefined) delete process.env.REPOYETI_BASE_URL;
     else process.env.REPOYETI_BASE_URL = prevBase;

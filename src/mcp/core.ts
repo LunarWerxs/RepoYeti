@@ -53,16 +53,60 @@ function repoArg(args: Record<string, unknown>): string | null {
  *  reader that asks the daemon instead (see daemonApprovalWebhookUrl in adapter-http.ts). */
 export type WebhookUrlSource = () => string | null | Promise<string | null>;
 
+/** Request handed to an external approval broker (e.g. stdio → daemon POST /api/approvals/wait). */
+export interface ApprovalBrokerRequest {
+  tool: string;
+  repo: string | null;
+  args: Record<string, unknown>;
+  argsSummary: string;
+  rewritable: readonly string[];
+  signal?: AbortSignal;
+}
+
+/** Verdict returned by an external approval broker before the tool runs. */
+export interface ApprovalBrokerResult {
+  outcome: "approved" | "denied" | "timeout";
+  args?: Record<string, unknown>;
+  reason?: string;
+}
+
+/** External approval broker used when the MCP server runs outside the daemon process (stdio). */
+export type ApprovalBroker = (req: ApprovalBrokerRequest) => Promise<ApprovalBrokerResult>;
+
 export function contextFor(
   backend: McpBackend,
   webhookUrl: WebhookUrlSource = getApprovalWebhookUrl,
+  approvalBroker?: ApprovalBroker,
 ): McpServerContext {
   const tools: McpEngineTool[] = TOOLS.map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema,
-    run: async (args) => {
-      if (t.readOnly || !approvalGateEnabled()) return t.run(backend, args);
+    run: async (args, signal) => {
+      if (t.readOnly) return t.run(backend, args);
+
+      if (approvalBroker) {
+        if (signal?.aborted) {
+          throw new Error(`${t.name} approval request aborted`);
+        }
+        const verdict = await approvalBroker({
+          tool: t.name,
+          repo: repoArg(args),
+          args,
+          argsSummary: summarizeArgs(args),
+          rewritable: Object.keys(t.inputSchema.properties),
+          signal,
+        });
+        if (verdict.outcome === "denied") {
+          throw new Error(verdict.reason || `${t.name} was denied by owner`);
+        }
+        if (verdict.outcome === "timeout") {
+          throw new Error(verdict.reason || `${t.name} approval timed out`);
+        }
+        return t.run(backend, verdict.args ?? args);
+      }
+
+      if (!approvalGateEnabled()) return t.run(backend, args);
 
       // Webhook mode: the owner's policy service decides instead of the dashboard, and may hand
       // back rewritten arguments; those (never the agent's originals) are what runs. The reqId in

@@ -7,7 +7,7 @@
  */
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import qrcode from "qrcode-terminal";
 import { checkAiKeys } from "../ai-keycheck.ts";
 import { fireBootPing } from "../app-ping.ts";
@@ -60,7 +60,14 @@ import {
   stopWatching,
   watchOne,
 } from "../service/index.ts";
-import { materializeTrayToolkit, startTrayHostIfMissing } from "../tray-bootstrap.mjs";
+import {
+  isCompleteTrayToolkit,
+  materializeTrayToolkit,
+  startTrayHostIfMissing,
+  type TrayToolkitDeps,
+  type TrayToolkitResult,
+  trayToolkitFiles,
+} from "../tray-bootstrap.mjs";
 import { cleanupStaleUpdateArtifacts } from "../updater.ts";
 
 // ── commands ──────────────────────────────────────────────────────────────────
@@ -306,22 +313,28 @@ export async function start(rest: string[], options: { openUi?: boolean } = {}):
   ).__REPOYETI_EMBEDDED_TRAY__ ?? null;
   const compiled =
     (globalThis as { __REPOYETI_RELEASE_BUILD__?: boolean }).__REPOYETI_RELEASE_BUILD__ === true;
-  const appRoot = compiled ? dirname(process.execPath) : resolve(import.meta.dir, "..", "..");
-  const tray = await materializeTrayToolkit({
-    appRoot,
+  const sourceRoot = resolve(import.meta.dir, "..", "..");
+  const trayAppRoot = resolveTrayAppRoot({
     compiled,
+    execPath: process.execPath,
+    sourceRoot,
     stateDir: CONFIG_DIR,
     version: VERSION,
-    exePath: process.execPath,
-    configFile: "RepoYeti-Tray.json",
-    iconFile: "RepoYeti.ico",
+    embedded: embeddedTray,
+  });
+  const tray = await materializeEmbeddedTray({
+    compiled,
+    execPath: process.execPath,
+    sourceRoot,
+    stateDir: CONFIG_DIR,
+    version: VERSION,
     embedded: embeddedTray,
   });
   if (tray.wrote.length) {
     console.log(`[repoyeti] placed the tray toolkit in ${tray.dir} (${tray.wrote.join(", ")})`);
   }
   void startTrayHostIfMissing({
-    appRoot,
+    appRoot: trayAppRoot,
     compiled,
     configFile: "RepoYeti-Tray.json",
     hideTray: () => liveCfg.hideTrayIcon === true,
@@ -551,6 +564,86 @@ export async function start(rest: string[], options: { openUi?: boolean } = {}):
 }
 
 /**
+ * Pick the `appRoot` passed to `materializeTrayToolkit`:
+ * - When a compiled build embeds a complete tray toolkit (`__REPOYETI_EMBEDDED_TRAY__`), return
+ *   a non-sidecar path under `<stateDir>/tray/<version>` so `materializeTrayToolkit` never pins
+ *   to an un-upgradable `<exeDir>\misc\` sidecar from an earlier `-with-tray` zip.
+ * - Otherwise fall back to `<exeDir>` (compiled without embedded tray) or `<sourceRoot>` (dev).
+ * @internal exported for tests.
+ */
+export function resolveTrayAppRoot(opts: {
+  compiled: boolean;
+  execPath: string;
+  sourceRoot: string;
+  stateDir: string;
+  version: string;
+  embedded: Readonly<Record<string, string>> | null;
+  configFile?: string;
+  iconFile?: string;
+}): string {
+  if (!opts.compiled) return opts.sourceRoot;
+  const files = trayToolkitFiles({
+    configFile: opts.configFile ?? "RepoYeti-Tray.json",
+    iconFile: opts.iconFile ?? "RepoYeti.ico",
+  });
+  if (isCompleteTrayToolkit(opts.embedded, files)) {
+    return join(opts.stateDir, "tray", opts.version);
+  }
+  return dirname(opts.execPath);
+}
+
+/**
+ * Materialize the tray toolkit for `start()`, preferring the compiled binary's embedded toolkit
+ * over any stale `<exeDir>\misc\` sidecar.
+ * @internal exported for tests.
+ */
+export function materializeEmbeddedTray(
+  opts: {
+    compiled: boolean;
+    execPath: string;
+    sourceRoot: string;
+    stateDir: string;
+    version: string;
+    embedded: Readonly<Record<string, string>> | null;
+    configFile?: string;
+    iconFile?: string;
+  } & Partial<Omit<TrayToolkitDeps, "appRoot" | "compiled" | "stateDir" | "version" | "exePath" | "configFile" | "iconFile" | "embedded">>,
+): Promise<TrayToolkitResult> {
+  const {
+    compiled,
+    execPath,
+    sourceRoot,
+    stateDir,
+    version,
+    embedded,
+    configFile = "RepoYeti-Tray.json",
+    iconFile = "RepoYeti.ico",
+    ...ioOverrides
+  } = opts;
+  const appRoot = resolveTrayAppRoot({
+    compiled,
+    execPath,
+    sourceRoot,
+    stateDir,
+    version,
+    embedded,
+    configFile,
+    iconFile,
+  });
+  return materializeTrayToolkit({
+    ...ioOverrides,
+    appRoot,
+    compiled,
+    stateDir,
+    version,
+    exePath: execPath,
+    configFile,
+    iconFile,
+    embedded,
+  });
+}
+
+/**
  * Read every repo's initial status in the background, bounded by the git read gate and
  * broadcasting each over SSE as it lands. Fire-and-forget: a slow or hung repo can delay
  * its own row filling in, but never the daemon serving. Per-repo errors are swallowed
@@ -586,24 +679,31 @@ async function hydrateInitialStatuses(
 async function runDiscovery(cfg: RepoYetiConfig, knownIds: Set<string>): Promise<void> {
   let added = 0;
   try {
-    const total = await discoverStream(cfg.roots, cfg.maxDepth, cfg.maxRepos, (f) => {
-      const id = upsertRepo(f.absPath, f.name, "auto", f.isSubmodule, f.vcs);
-      // null → refused (path is under the OS temp dir); SKIP_DIRS already prunes these during the
-      // walk, so this should essentially never fire, but never watch/broadcast a null id.
-      if (!id) return;
-      watchOne(id, f.absPath);
-      if (!knownIds.has(id)) {
-        // Known repos are already in the bounded initial-hydration pool above. Refreshing them
-        // again as discovery rediscovers each path used to duplicate the entire startup Git load.
-        // Only genuinely new rows need a fire-and-forget first status here.
-        coalescedRefresh(id, f.absPath);
-        const repo = getRepo(id);
-        if (repo) {
-          added++;
-          broadcast("repo_added", { repo });
+    const total = await discoverStream(
+      cfg.roots,
+      cfg.maxDepth,
+      cfg.maxRepos,
+      (f) => {
+        const id = upsertRepo(f.absPath, f.name, "auto", f.isSubmodule, f.vcs);
+        // null → refused (path is under the OS temp dir); SKIP_DIRS already prunes these during the
+        // walk, so this should essentially never fire, but never watch/broadcast a null id.
+        if (!id) return;
+        watchOne(id, f.absPath);
+        if (!knownIds.has(id)) {
+          // Known repos are already in the bounded initial-hydration pool above. Refreshing them
+          // again as discovery rediscovers each path used to duplicate the entire startup Git load.
+          // Only genuinely new rows need a fire-and-forget first status here.
+          coalescedRefresh(id, f.absPath);
+          const repo = getRepo(id);
+          if (repo) {
+            added++;
+            broadcast("repo_added", { repo });
+          }
         }
-      }
-    });
+      },
+      undefined,
+      { concurrency: 24, budgetMs: 60_000 },
+    );
     console.log(`Discovery complete: ${total} repo(s) found (${added} new).`);
   } catch (e) {
     console.error(`Discovery failed: ${e instanceof Error ? e.message : String(e)}`);

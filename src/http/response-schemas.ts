@@ -116,3 +116,10 @@ export const TagListResponse = readList(
   "tags",
   z.looseObject({ name: z.string(), date: z.number(), subject: z.string() }),
 );
+
+export const ApprovalWaitResponse = z.looseObject({
+  ok: z.literal(true),
+  outcome: z.enum(["approved", "denied", "timeout"]),
+  args: z.record(z.string(), z.unknown()).optional(),
+  reason: z.string().optional(),
+});

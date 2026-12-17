@@ -101,6 +101,8 @@ try {
     cwd,
     env: {
       ...process.env,
+      // Suppress the detached tray host so rmSync(scratch) does not hit EBUSY on Windows.
+      CI: "1",
       REPOYETI_HOME: stateDir,
       REPOYETI_NO_OPEN: "1",
       REPOYETI_PORT: String(port),

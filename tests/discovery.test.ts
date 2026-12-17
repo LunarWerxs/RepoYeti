@@ -98,3 +98,36 @@ test("machineScanRoots includes home and (on Windows) a drive root", () => {
     expect(roots).toContain("/");
   }
 });
+
+test("discoverStream concurrency 1 and concurrency 24 produce the identical FoundRepo set", async () => {
+  const root = tmp();
+  for (let d = 0; d < 6; d++) {
+    const dir = join(root, `group-${d}`);
+    mkdirSync(join(dir, "plain", "nested"), { recursive: true });
+    for (let r = 0; r < 6; r++) {
+      mkdirSync(join(dir, `repo-${d}-${r}`, ".git"), { recursive: true });
+    }
+    mkdirSync(join(dir, `sub-${d}`), { recursive: true });
+    writeFileSync(join(dir, `sub-${d}`, ".git"), `gitdir: ../repo-${d}-0/.git/modules/sub`);
+  }
+
+  const serial: FoundRepo[] = [];
+  const parallel: FoundRepo[] = [];
+  const t0 = performance.now();
+  await discoverStream([root], 6, 200, (f) => serial.push(f), undefined, { concurrency: 1, budgetMs: 60_000 });
+  const serialMs = performance.now() - t0;
+
+  const t1 = performance.now();
+  await discoverStream([root], 6, 200, (f) => parallel.push(f), undefined, { concurrency: 24, budgetMs: 60_000 });
+  const parallelMs = performance.now() - t1;
+
+  const normalize = (items: FoundRepo[]) =>
+    items
+      .map((f) => `${f.absPath}|${f.name}|${f.isSubmodule}|${f.vcs}`)
+      .sort();
+
+  expect(serial.length).toBe(42);
+  expect(normalize(parallel)).toEqual(normalize(serial));
+  expect(Number.isFinite(serialMs)).toBe(true);
+  expect(Number.isFinite(parallelMs)).toBe(true);
+});

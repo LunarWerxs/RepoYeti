@@ -52,8 +52,8 @@
   "startupWaitSec": 60,
   "workerWaitSec": 60,
 
-  "_hint": "Layout-neutral on purpose: one static config serves both a source checkout and a release bundle, and the bundle has no src/ to point a bun command at.",
-  "notServingHint": "RepoYeti started but isn't serving.\n\nThe most likely cause is that no scan root is configured. Open a terminal in this folder and add one:\n\n    repoyeti.exe add-root <path-to-your-git-projects>\n\n(from a source checkout: bun run src\\index.ts add-root <path>)\n\nthen click RepoYeti again. (Other causes: a failed web build, or no free port.)",
+  "_hint": "Layout-neutral on purpose: one static config serves both a source checkout and a release bundle, and zero scan roots is a valid first-run state.",
+  "notServingHint": "RepoYeti started but isn't serving.\n\nCommon causes: the port range is blocked, the web build is missing or failed (in a source checkout, run: bun run --cwd web build:fast), or the daemon exited during startup.\n\nCheck the daemon log or run `repoyeti.exe start` (from a source checkout: `bun run src\\index.ts start`) in a terminal for details.",
 
   "portableWindowSize": { "width": 840, "height": 760 },
   "portableWindowSizeHint": true

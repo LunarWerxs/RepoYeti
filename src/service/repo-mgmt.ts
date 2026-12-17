@@ -39,20 +39,27 @@ import { coalescedRefresh, watchOne, unwatchOne } from "./watch.ts";
  */
 export async function discoverRoot(absPath: string, maxDepth: number, maxRepos: number): Promise<number> {
   let count = 0;
-  await discoverStream([absPath], maxDepth, maxRepos, (f) => {
-    const id = upsertRepo(f.absPath, f.name, "auto", f.isSubmodule, f.vcs);
-    // null → refused (path is under the OS temp dir); SKIP_DIRS already prunes these during the
-    // walk, so this should essentially never fire, but never watch/broadcast a null id.
-    if (!id) return;
-    watchOne(id, f.absPath);
-    // Fire-and-forget: a bad repo can't halt discovery of the rest; its status row stays stale.
-    coalescedRefresh(id, f.absPath);
-    const repo = getRepo(id);
-    if (repo) {
-      count++;
-      broadcast("repo_added", { repo });
-    }
-  });
+  await discoverStream(
+    [absPath],
+    maxDepth,
+    maxRepos,
+    (f) => {
+      const id = upsertRepo(f.absPath, f.name, "auto", f.isSubmodule, f.vcs);
+      // null → refused (path is under the OS temp dir); SKIP_DIRS already prunes these during the
+      // walk, so this should essentially never fire, but never watch/broadcast a null id.
+      if (!id) return;
+      watchOne(id, f.absPath);
+      // Fire-and-forget: a bad repo can't halt discovery of the rest; its status row stays stale.
+      coalescedRefresh(id, f.absPath);
+      const repo = getRepo(id);
+      if (repo) {
+        count++;
+        broadcast("repo_added", { repo });
+      }
+    },
+    undefined,
+    { concurrency: 24, budgetMs: 60_000 },
+  );
   return count;
 }
 

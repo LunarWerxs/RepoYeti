@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { RefreshCw, Plus, Settings, Cloud, CloudOff, CircleUser, Check, DownloadCloud, FolderSearch, FolderX, ListChecks, Loader2, MoreVertical, Power, Bell, ArrowDownToLine, ArrowDownAZ, Download, Code } from "@lucide/vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
+import { RefreshCw, Plus, Settings, Cloud, CloudOff, CircleUser, DownloadCloud, FolderSearch, FolderX, ListChecks, Loader2, MoreVertical, Power, Bell, ArrowDownToLine, ArrowDownAZ, Download, Code } from "@lucide/vue";
 import type { SortMode } from "../store/repo";
 import type { BehindRepo } from "../store/settings";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -39,21 +50,19 @@ const connectionsSignedIn = computed(() => !!store.owner);
 const { isDark } = useTheme();
 const { friendly } = useRepoFeedback();
 const actionsOpen = ref(false);
-const actionsMenuRef = useTemplateRef<HTMLElement>("actionsMenuRef");
+const actionsTriggerRef = useTemplateRef<HTMLElement>("actionsTriggerRef");
 const confirmShutdownOpen = ref(false);
 const shuttingDown = ref(false);
 // GitHub account quick-switcher (only shown when the gh CLI has at least one account).
 const accountsOpen = ref(false);
-const accountsMenuRef = useTemplateRef<HTMLElement>("accountsMenuRef");
 const showAccounts = computed(() => store.ghAvailable && store.ghAccounts.length >= 1);
+const activeAccountKey = computed(() =>
+  store.activeAccount ? `${store.activeAccount.host}/${store.activeAccount.login}` : "",
+);
 // Notifications bell (persistent list; scan results are the only producer today — see store.notifyNewProjects).
 const notifOpen = ref(false);
-const notifMenuRef = useTemplateRef<HTMLElement>("notifMenuRef");
-function toggleNotif(): void {
-  notifOpen.value = !notifOpen.value;
-  if (notifOpen.value) {
-    actionsOpen.value = false;
-    accountsOpen.value = false;
+function onNotifOpenChange(open: boolean): void {
+  if (open) {
     store.markNotificationsRead();
   }
 }
@@ -217,22 +226,6 @@ async function updateApp(): Promise<void> {
   }
 }
 
-function toggleActions(): void {
-  actionsOpen.value = !actionsOpen.value;
-  if (actionsOpen.value) {
-    accountsOpen.value = false;
-    notifOpen.value = false;
-  }
-}
-
-function toggleAccounts(): void {
-  accountsOpen.value = !accountsOpen.value;
-  if (accountsOpen.value) {
-    actionsOpen.value = false;
-    notifOpen.value = false;
-  }
-}
-
 // Switch the machine's active GitHub account, then toast the outcome. Closes the menu first so the
 // quick-switch feels instant; the header label + settings list update from the returned snapshot.
 async function switchAccount(login: string, host: string): Promise<void> {
@@ -249,22 +242,6 @@ async function switchAccount(login: string, host: string): Promise<void> {
 function manageAccounts(): void {
   accountsOpen.value = false;
   emit("settings", "open");
-}
-
-function onWindowPointerDown(e: PointerEvent): void {
-  const target = e.target;
-  if (!(target instanceof Node)) return;
-  if (actionsOpen.value && !actionsMenuRef.value?.contains(target)) actionsOpen.value = false;
-  if (accountsOpen.value && !accountsMenuRef.value?.contains(target)) accountsOpen.value = false;
-  if (notifOpen.value && !notifMenuRef.value?.contains(target)) notifOpen.value = false;
-}
-
-function onWindowKeydown(e: KeyboardEvent): void {
-  if (e.key === "Escape") {
-    actionsOpen.value = false;
-    accountsOpen.value = false;
-    notifOpen.value = false;
-  }
 }
 
 async function shutdown(): Promise<void> {
@@ -296,7 +273,7 @@ function openScan(): void {
 // exit button out from under the user.
 function beginSelectMultiple(): void {
   actionsOpen.value = false;
-  startSelecting(actionsMenuRef.value?.querySelector("button") ?? null);
+  startSelecting(actionsTriggerRef.value?.querySelector("button") ?? null);
 }
 
 // Sort-order submenu (Y7): a client-only display preference, so no toast/await needed; it
@@ -338,16 +315,6 @@ function openShutdownConfirm(): void {
   actionsOpen.value = false;
   confirmShutdownOpen.value = true;
 }
-
-onMounted(() => {
-  window.addEventListener("pointerdown", onWindowPointerDown);
-  window.addEventListener("keydown", onWindowKeydown);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("pointerdown", onWindowPointerDown);
-  window.removeEventListener("keydown", onWindowKeydown);
-});
 </script>
 
 <template>
@@ -412,356 +379,287 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- notifications bell (scan results surface here + as a toast) -->
-        <div ref="notifMenuRef" class="relative">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="relative"
-                :aria-label="$t('header.notifications')"
-                :aria-expanded="notifOpen"
-                aria-haspopup="menu"
-                @click.stop="toggleNotif"
-              >
-                <Bell class="text-muted-foreground group-hover/button:text-foreground group-aria-expanded/button:text-foreground" />
-                <!-- Blue (info), NOT red. Red is `destructive` everywhere else in this app — the
-                     failed-connection dot two rows up, the failing-repo chip, the Shut down
-                     button — so spending it on "you have notifications" said ERROR for what is
-                     usually a finished scan. Not the brand green either: the whole app leans on
-                     green for buttons / "remote access enabled", so a green count vanished into
-                     it. Blue is unused at this size and reads as information.
-                     Shaped as a real chip rather than a bare number: h-4 with rounded-full and a
-                     ring in the button's own background colour, so it sits ON the bell as a badge
-                     instead of colliding with the glyph. -->
-                <span
-                  v-if="store.unreadCount"
-                  class="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-info px-1 text-3xs leading-none font-semibold text-white ring-2 ring-background"
-                >{{ store.unreadCount > 9 ? "9+" : store.unreadCount }}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ $t("header.notifications") }}</TooltipContent>
-          </Tooltip>
-          <div
-            v-if="notifOpen"
-            role="menu"
-            class="absolute top-[calc(100%+0.375rem)] right-0 z-50 w-72 rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/40"
-            @click.stop
-          >
-            <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">{{ $t("header.notifications") }}</div>
-            <div
-              v-if="!store.notifications.length"
-              class="px-2 py-6 text-center text-ui text-muted-foreground"
-            >
-              {{ $t("header.notificationsEmpty") }}
-            </div>
-            <template v-else>
-              <div v-for="n in store.notifications" :key="n.id" class="relative">
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="flex w-full flex-col items-start gap-0.5 rounded-sm p-2 text-start outline-hidden transition-colors hover:bg-accent focus:bg-accent"
-                  @click="onNotifClick(n)"
-                >
-                  <span class="text-ui font-medium text-foreground">{{ n.title }}</span>
-                  <span v-if="n.body" class="text-xs text-muted-foreground">{{ n.body }}</span>
-                </button>
-                <!-- A "behind" entry is actionable right here: pull the repos it names without
-                     leaving the flyout. A sibling button, not nested (button-in-button is
-                     invalid), and .stop so it doesn't also fire the entry's own click. -->
-                <div v-if="n.kind === 'behind' && n.behind?.length" class="px-2 pb-2">
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <Popover v-model:open="notifOpen" @update:open="onNotifOpenChange">
+                <PopoverTrigger as-child>
                   <Button
-                    size="sm"
-                    class="h-7 w-full"
-                    :disabled="pullingBehind"
-                    @click.stop="pullFromNotification(n)"
+                    variant="ghost"
+                    size="icon"
+                    class="relative"
+                    :aria-label="$t('header.notifications')"
                   >
-                    <span class="inline-flex items-center gap-1.5">
-                      <Loader2 v-if="pullingBehind" class="animate-spin" />
-                      <ArrowDownToLine v-else />
-                      {{ n.behind.length === 1 ? $t("notify.behindPull") : $t("notify.behindPullAll") }}
-                    </span>
+                    <Bell class="text-muted-foreground group-hover/button:text-foreground group-aria-expanded/button:text-foreground" />
+                    <!-- Blue (info), NOT red. Red is `destructive` everywhere else in this app — the
+                         failed-connection dot two rows up, the failing-repo chip, the Shut down
+                         button — so spending it on "you have notifications" said ERROR for what is
+                         usually a finished scan. Not the brand green either: the whole app leans on
+                         green for buttons / "remote access enabled", so a green count vanished into
+                         it. Blue is unused at this size and reads as information.
+                         Shaped as a real chip rather than a bare number: h-4 with rounded-full and a
+                         ring in the button's own background colour, so it sits ON the bell as a badge
+                         instead of colliding with the glyph. -->
+                    <span
+                      v-if="store.unreadCount"
+                      class="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-info px-1 text-3xs leading-none font-semibold text-white ring-2 ring-background"
+                    >{{ store.unreadCount > 9 ? "9+" : store.unreadCount }}</span>
                   </Button>
-                </div>
-                <!-- An available update: re-open the offer. The prompt owns the install, so the
-                     bell entry stays a way back to it after a "Later". -->
-                <div v-else-if="n.kind === 'update'" class="px-2 pb-2">
-                  <Button size="sm" class="h-7 w-full" @click.stop="openUpdatePrompt">
-                    <span class="inline-flex items-center gap-1.5">
-                      <Download />
-                      {{ $t("notify.updateReview") }}
-                    </span>
-                  </Button>
-                </div>
-              </div>
-              <div class="-mx-1 my-1 h-px bg-border" />
-              <button
-                type="button"
-                role="menuitem"
-                class="flex w-full items-center rounded-sm px-2 py-1.5 text-start text-sm text-muted-foreground outline-hidden transition-colors hover:bg-accent focus:bg-accent"
-                @click="store.clearNotifications()"
-              >
-                {{ $t("header.notificationsClear") }}
-              </button>
-            </template>
-          </div>
-        </div>
+                </PopoverTrigger>
+                <PopoverContent align="end" :side-offset="6" class="w-72 gap-0 p-1">
+                  <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">{{ $t("header.notifications") }}</div>
+                  <div
+                    v-if="!store.notifications.length"
+                    class="px-2 py-6 text-center text-ui text-muted-foreground"
+                  >
+                    {{ $t("header.notificationsEmpty") }}
+                  </div>
+                  <template v-else>
+                    <div v-for="n in store.notifications" :key="n.id" class="relative">
+                      <button
+                        type="button"
+                        class="flex w-full flex-col items-start gap-0.5 rounded-sm p-2 text-start outline-hidden transition-colors hover:bg-accent focus-visible:bg-accent"
+                        @click="onNotifClick(n)"
+                      >
+                        <span class="text-ui font-medium text-foreground">{{ n.title }}</span>
+                        <span v-if="n.body" class="text-xs text-muted-foreground">{{ n.body }}</span>
+                      </button>
+                      <!-- A "behind" entry is actionable right here: pull the repos it names without
+                           leaving the flyout. A sibling button, not nested (button-in-button is
+                           invalid), and .stop so it doesn't also fire the entry's own click. -->
+                      <div v-if="n.kind === 'behind' && n.behind?.length" class="px-2 pb-2">
+                        <Button
+                          size="sm"
+                          class="h-7 w-full"
+                          :disabled="pullingBehind"
+                          @click.stop="pullFromNotification(n)"
+                        >
+                          <span class="inline-flex items-center gap-1.5">
+                            <Loader2 v-if="pullingBehind" class="animate-spin" />
+                            <ArrowDownToLine v-else />
+                            {{ n.behind.length === 1 ? $t("notify.behindPull") : $t("notify.behindPullAll") }}
+                          </span>
+                        </Button>
+                      </div>
+                      <!-- An available update: re-open the offer. The prompt owns the install, so the
+                           bell entry stays a way back to it after a "Later". -->
+                      <div v-else-if="n.kind === 'update'" class="px-2 pb-2">
+                        <Button size="sm" class="h-7 w-full" @click.stop="openUpdatePrompt">
+                          <span class="inline-flex items-center gap-1.5">
+                            <Download />
+                            {{ $t("notify.updateReview") }}
+                          </span>
+                        </Button>
+                      </div>
+                    </div>
+                    <div class="-mx-1 my-1 h-px bg-border" />
+                    <button
+                      type="button"
+                      class="flex w-full items-center rounded-sm px-2 py-1.5 text-start text-sm text-muted-foreground outline-hidden transition-colors hover:bg-accent focus-visible:bg-accent"
+                      @click="store.clearNotifications()"
+                    >
+                      {{ $t("header.notificationsClear") }}
+                    </button>
+                  </template>
+                </PopoverContent>
+              </Popover>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{{ $t("header.notifications") }}</TooltipContent>
+        </Tooltip>
 
         <!-- GitHub account quick-switcher -->
-        <div v-if="showAccounts && !store.isGuest" ref="accountsMenuRef" class="relative">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="h-7"
-                :aria-label="$t('header.switchAccount')"
-                :aria-expanded="accountsOpen"
-                aria-haspopup="menu"
-                @click.stop="toggleAccounts"
-              >
-                <span
-                  class="inline-flex items-center gap-1.5 text-muted-foreground group-hover/button:text-foreground group-aria-expanded/button:text-foreground"
-                >
-                  <Loader2 v-if="store.switchingAccount" class="animate-spin" />
-                  <CircleUser v-else />
-                  <span class="hidden max-w-36 truncate sm:inline">
-                    {{ store.activeAccount?.login ?? store.ghAccounts[0]?.login }}
-                  </span>
-                </span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ $t("header.switchAccount") }}</TooltipContent>
-          </Tooltip>
-          <div
-            v-if="accountsOpen"
-            role="menu"
-            class="absolute top-[calc(100%+0.375rem)] right-0 z-50 w-56 rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/40"
-            @click.stop
-          >
-            <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">{{ $t("header.accounts") }}</div>
-            <button
-              v-for="a in store.ghAccounts"
-              :key="`${a.host}/${a.login}`"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="a.active"
-              :disabled="a.active || !!store.switchingAccount"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="switchAccount(a.login, a.host)"
-            >
-              <Loader2 v-if="store.switchingAccount === a.login" class="animate-spin" />
-              <Check v-else-if="a.active" class="text-success" />
-              <CircleUser v-else class="text-muted-foreground" />
-              <span class="min-w-0 flex-1 truncate">{{ a.login }}</span>
-              <span v-if="a.active" class="shrink-0 text-3xs text-muted-foreground">{{ $t("accounts.active") }}</span>
-            </button>
-            <div class="-mx-1 my-1 h-px bg-border" />
-            <button
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="manageAccounts"
-            >
-              <Settings />
-              <span>{{ $t("header.accountsManage") }}</span>
-            </button>
-          </div>
-        </div>
+        <Tooltip v-if="showAccounts && !store.isGuest">
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <DropdownMenu v-model:open="accountsOpen">
+                <DropdownMenuTrigger as-child>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    class="h-7"
+                    :aria-label="$t('header.switchAccount')"
+                  >
+                    <span
+                      class="inline-flex items-center gap-1.5 text-muted-foreground group-hover/button:text-foreground group-aria-expanded/button:text-foreground"
+                    >
+                      <Loader2 v-if="store.switchingAccount" class="animate-spin" />
+                      <CircleUser v-else />
+                      <span class="hidden max-w-36 truncate sm:inline">
+                        {{ store.activeAccount?.login ?? store.ghAccounts[0]?.login }}
+                      </span>
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" :side-offset="6" class="w-56">
+                  <DropdownMenuLabel>{{ $t("header.accounts") }}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup :model-value="activeAccountKey">
+                    <DropdownMenuRadioItem
+                      v-for="a in store.ghAccounts"
+                      :key="`${a.host}/${a.login}`"
+                      :value="`${a.host}/${a.login}`"
+                      :disabled="a.active || !!store.switchingAccount"
+                      @select="switchAccount(a.login, a.host)"
+                    >
+                      <Loader2 v-if="store.switchingAccount === a.login" class="animate-spin" />
+                      <CircleUser v-else class="text-muted-foreground" />
+                      <span class="min-w-0 flex-1 truncate">{{ a.login }}</span>
+                      <span v-if="a.active" class="shrink-0 text-3xs text-muted-foreground">{{ $t("accounts.active") }}</span>
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @select="manageAccounts">
+                    <Settings />
+                    <span>{{ $t("header.accountsManage") }}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{{ $t("header.switchAccount") }}</TooltipContent>
+        </Tooltip>
 
-        <div ref="actionsMenuRef" class="relative">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                :aria-label="$t('header.moreActions')"
-                :aria-expanded="actionsOpen"
-                aria-haspopup="menu"
-                @click.stop="toggleActions"
-              >
-                <MoreVertical />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ $t("header.moreActions") }}</TooltipContent>
-          </Tooltip>
-          <div
-            v-if="actionsOpen"
-            role="menu"
-            class="absolute top-[calc(100%+0.375rem)] right-0 z-50 w-52 rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/40"
-            @click.stop
-          >
-            <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">{{ $t("header.actions") }}</div>
-            <!--
-              While a sweep is running this stops being a button and becomes a live line plus a
-              Stop. Before the sweep was a job it was one spinner around one long await: on a
-              large installation, or behind a stalled credential helper, the phone had no idea how
-              many repositories there were, which one it was on, or any way out (audit item 24).
-            -->
-            <div
-              v-if="!store.isGuest && store.fetchingAll"
-              class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm [&_svg]:size-4 [&_svg]:shrink-0"
-            >
-              <Loader2 class="animate-spin" />
-              <span class="min-w-0 flex-1 truncate">
-                {{
-                  store.fetchAllCurrent
-                    ? $t("header.fetchAllProgress", {
-                        name: store.fetchAllCurrent,
-                        done: store.fetchAllDone,
-                        total: store.fetchAllTotal,
-                      })
-                    : $t("header.fetchAllProgressCounts", {
-                        done: store.fetchAllDone,
-                        total: store.fetchAllTotal,
-                      })
-                }}
-              </span>
-              <button
-                type="button"
-                :disabled="store.fetchAllCancelRequested"
-                class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-                @click.stop="stopFetchAll"
-              >
-                {{ store.fetchAllCancelRequested ? $t("header.fetchAllStopping") : $t("header.fetchAllStop") }}
-              </button>
-            </div>
-            <button
-              v-else-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="fetchAll"
-            >
-              <DownloadCloud />
-              <span>{{ $t("header.fetchAll") }}</span>
-            </button>
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              :disabled="store.updateChecking || store.updateApplying"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="updateApp"
-            >
-              <Loader2 v-if="store.updateChecking || store.updateApplying" class="animate-spin" />
-              <DownloadCloud v-else />
-              <span>{{ $t("header.checkUpdates") }}</span>
-            </button>
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="openScan"
-            >
-              <FolderSearch />
-              <span>{{ $t("header.scanProjects") }}</span>
-            </button>
-            <!-- Multi-select: turns every card into a checkbox row and raises the bulk action
-                 bar (see RepoBulkBar.vue). Owner-only — every bulk action is a daemon write. -->
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="beginSelectMultiple"
-            >
-              <ListChecks />
-              <span>{{ $t("header.selectMultiple") }}</span>
-            </button>
-            <div class="-mx-1 my-1 h-px bg-border" />
-            <!-- sort order (Y7): a client-only display preference, applied instantly -->
-            <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">{{ $t("header.sortBy") }}</div>
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.mode"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="store.sortMode === opt.mode"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="setSort(opt.mode)"
-            >
-              <Check v-if="store.sortMode === opt.mode" class="text-primary" />
-              <span v-else class="size-4 shrink-0" />
-              <span>{{ opt.label() }}</span>
-            </button>
-            <!-- Manual order is sticky in a way that surprises people: once anything has been
-                 dragged, every repo carries a saved position and newly discovered ones can only
-                 land after them, forever. This clears those positions so the list (and everything
-                 a future scan finds) falls back to plain alphabetical, drag still available. -->
-            <button
-              v-if="!store.isGuest && store.hasManualOrder"
-              type="button"
-              role="menuitem"
-              :disabled="resettingOrder"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="resetOrder"
-            >
-              <Loader2 v-if="resettingOrder" class="animate-spin" />
-              <ArrowDownAZ v-else />
-              <span>{{ $t("header.sortReset") }}</span>
-            </button>
-            <div class="-mx-1 my-1 h-px bg-border" />
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              :disabled="cleaningUpMissing"
-              :title="$t('header.cleanupMissingTooltip')"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="cleanupMissing"
-            >
-              <Loader2 v-if="cleaningUpMissing" class="animate-spin" />
-              <FolderX v-else />
-              <span>{{ $t("header.cleanupMissing") }}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="reload"
-            >
-              <RefreshCw />
-              <span>{{ $t("header.reload") }}</span>
-            </button>
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="openSettings"
-            >
-              <Settings />
-              <span>{{ $t("header.settings") }}</span>
-            </button>
-            <!-- Deliberately NOT gated on `isGuest`: a guest is the most likely person to want to
-                 know what this thing is and where it comes from. -->
-            <a
-              role="menuitem"
-              :href="SOURCE_URL"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm outline-hidden transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="actionsOpen = false"
-            >
-              <Code />
-              <span>{{ $t("header.sourceCode") }}</span>
-            </a>
-            <div class="-mx-1 my-1 h-px bg-border" />
-            <button
-              v-if="!store.isGuest"
-              type="button"
-              role="menuitem"
-              :disabled="shuttingDown"
-              class="relative flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm text-destructive outline-hidden transition-colors hover:bg-destructive/10 focus:bg-destructive/10 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-destructive/20 dark:focus:bg-destructive/20 [&_svg]:size-4 [&_svg]:shrink-0"
-              @click="openShutdownConfirm"
-            >
-              <Power />
-              <span>{{ $t("header.shutdown") }}</span>
-            </button>
-          </div>
-        </div>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span ref="actionsTriggerRef" class="inline-flex">
+              <DropdownMenu v-model:open="actionsOpen">
+                <DropdownMenuTrigger as-child>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="$t('header.moreActions')"
+                  >
+                    <MoreVertical />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" :side-offset="6" class="w-52">
+                  <DropdownMenuLabel>{{ $t("header.actions") }}</DropdownMenuLabel>
+                  <!--
+                    While a sweep is running this stops being a button and becomes a live line plus a
+                    Stop. Before the sweep was a job it was one spinner around one long await: on a
+                    large installation, or behind a stalled credential helper, the phone had no idea how
+                    many repositories there were, which one it was on, or any way out (audit item 24).
+                  -->
+                  <div
+                    v-if="!store.isGuest && store.fetchingAll"
+                    class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm [&_svg]:size-4 [&_svg]:shrink-0"
+                  >
+                    <Loader2 class="animate-spin" />
+                    <span class="min-w-0 flex-1 truncate">
+                      {{
+                        store.fetchAllCurrent
+                          ? $t("header.fetchAllProgress", {
+                              name: store.fetchAllCurrent,
+                              done: store.fetchAllDone,
+                              total: store.fetchAllTotal,
+                            })
+                          : $t("header.fetchAllProgressCounts", {
+                              done: store.fetchAllDone,
+                              total: store.fetchAllTotal,
+                            })
+                      }}
+                    </span>
+                    <button
+                      type="button"
+                      :disabled="store.fetchAllCancelRequested"
+                      class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+                      @click.stop="stopFetchAll"
+                    >
+                      {{ store.fetchAllCancelRequested ? $t("header.fetchAllStopping") : $t("header.fetchAllStop") }}
+                    </button>
+                  </div>
+                  <DropdownMenuItem v-else-if="!store.isGuest" @select="fetchAll">
+                    <DownloadCloud />
+                    <span>{{ $t("header.fetchAll") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    v-if="!store.isGuest"
+                    :disabled="store.updateChecking || store.updateApplying"
+                    @select="updateApp"
+                  >
+                    <Loader2 v-if="store.updateChecking || store.updateApplying" class="animate-spin" />
+                    <DownloadCloud v-else />
+                    <span>{{ $t("header.checkUpdates") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem v-if="!store.isGuest" @select="openScan">
+                    <FolderSearch />
+                    <span>{{ $t("header.scanProjects") }}</span>
+                  </DropdownMenuItem>
+                  <!-- Multi-select: turns every card into a checkbox row and raises the bulk action
+                       bar (see RepoBulkBar.vue). Owner-only — every bulk action is a daemon write. -->
+                  <DropdownMenuItem v-if="!store.isGuest" @select="beginSelectMultiple">
+                    <ListChecks />
+                    <span>{{ $t("header.selectMultiple") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <!-- sort order (Y7): a client-only display preference, applied instantly -->
+                  <DropdownMenuLabel>{{ $t("header.sortBy") }}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup :model-value="store.sortMode" @update:model-value="(v) => setSort(v as SortMode)">
+                    <DropdownMenuRadioItem
+                      v-for="opt in sortOptions"
+                      :key="opt.mode"
+                      :value="opt.mode"
+                      @select.prevent
+                    >
+                      {{ opt.label() }}
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                  <!-- Manual order is sticky in a way that surprises people: once anything has been
+                       dragged, every repo carries a saved position and newly discovered ones can only
+                       land after them, forever. This clears those positions so the list (and everything
+                       a future scan finds) falls back to plain alphabetical, drag still available. -->
+                  <DropdownMenuItem
+                    v-if="!store.isGuest && store.hasManualOrder"
+                    :disabled="resettingOrder"
+                    @select="resetOrder"
+                  >
+                    <Loader2 v-if="resettingOrder" class="animate-spin" />
+                    <ArrowDownAZ v-else />
+                    <span>{{ $t("header.sortReset") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    v-if="!store.isGuest"
+                    :disabled="cleaningUpMissing"
+                    :title="$t('header.cleanupMissingTooltip')"
+                    @select="cleanupMissing"
+                  >
+                    <Loader2 v-if="cleaningUpMissing" class="animate-spin" />
+                    <FolderX v-else />
+                    <span>{{ $t("header.cleanupMissing") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem @select="reload">
+                    <RefreshCw />
+                    <span>{{ $t("header.reload") }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem v-if="!store.isGuest" @select="openSettings">
+                    <Settings />
+                    <span>{{ $t("header.settings") }}</span>
+                  </DropdownMenuItem>
+                  <!-- Deliberately NOT gated on `isGuest`: a guest is the most likely person to want to
+                       know what this thing is and where it comes from. -->
+                  <DropdownMenuItem as-child>
+                    <a :href="SOURCE_URL" target="_blank" rel="noopener noreferrer">
+                      <Code />
+                      <span>{{ $t("header.sourceCode") }}</span>
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator v-if="!store.isGuest" />
+                  <DropdownMenuItem
+                    v-if="!store.isGuest"
+                    variant="destructive"
+                    :disabled="shuttingDown"
+                    @select="openShutdownConfirm"
+                  >
+                    <Power />
+                    <span>{{ $t("header.shutdown") }}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{{ $t("header.moreActions") }}</TooltipContent>
+        </Tooltip>
 
         <!-- square by default; the label reveals on hover/focus -->
         <Button

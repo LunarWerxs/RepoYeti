@@ -264,7 +264,7 @@ test("a guest AI request runs on the owner daemon with the owner's default key",
 });
 
 test("guest AI failures never reveal a custom endpoint, key, model, or provider error text", async () => {
-  const repoId = await gitRepo(`guest-ai-redaction-${crypto.randomUUID()}`);
+  const repoId = await gitRepo("guest-ai-redact-");
   const repo = initDb().query("SELECT abs_path AS absPath FROM repos WHERE id = ?").get(repoId) as {
     absPath: string;
   };

@@ -353,6 +353,35 @@ function onRowKey(e: KeyboardEvent, n: TreeNode, depth: number): void {
       e.preventDefault();
       collapseOrJumpToParent(n, walker, depth);
       break;
+    case "x":
+    case "X":
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !props.readOnly && props.canControl) {
+        if (n.type === "file") {
+          e.preventDefault();
+          selection.toggle(n.path);
+        } else {
+          const files = descendantFiles(n);
+          if (files.length) {
+            e.preventDefault();
+            toggleFolder(files);
+          }
+        }
+      }
+      break;
+    case " ":
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !props.readOnly && props.canControl) {
+        if (n.type === "file") {
+          e.preventDefault();
+          selection.toggle(n.path);
+        } else {
+          const files = descendantFiles(n);
+          if (files.length) {
+            e.preventDefault();
+            toggleFolder(files);
+          }
+        }
+      }
+      break;
   }
 }
 
@@ -491,6 +520,10 @@ onBeforeUnmount(() => {
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
+          <ContextMenuItem v-if="!readOnly && canControl && files.length" @select="toggleFolder(files)">
+            <Check :size="15" />
+            <span>{{ folderState(files) === "all" ? $t("repo.commit.clearSelection") : $t("repo.changes.selectFolder") }}</span>
+          </ContextMenuItem>
           <ContextMenuItem v-if="!isGuest" @select="emit('reveal', n.path)">
             <FolderOpen :size="15" />
             <span>{{ $t("repo.changes.revealAction") }}</span>
@@ -695,6 +728,10 @@ onBeforeUnmount(() => {
         </div>
         <template #content>
           <ContextMenuContent>
+            <ContextMenuItem v-if="!readOnly && canControl" @select="selection.toggle(n.path)">
+              <Check :size="15" />
+              <span>{{ selection.isSelected(n.path) ? $t("repo.commit.clearSelection") : $t("repo.changes.selectFile") }}</span>
+            </ContextMenuItem>
             <ContextMenuItem v-if="!readOnly" @select="open(n)">
               <Eye :size="15" />
               <span>{{ $t("repo.changes.ctxOpen") }}</span>

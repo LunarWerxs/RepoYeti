@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { setActivePinia, createPinia } from "pinia";
 import { toast } from "vue-sonner";
 import { i18n } from "@/i18n";
@@ -48,15 +48,23 @@ function mountHeader() {
 async function openActions(wrapper: ReturnType<typeof mount>): Promise<void> {
   // Target the actions (⋯) menu specifically — other header controls (the notifications bell,
   // the account switcher) also carry aria-haspopup="menu", so a generic selector is ambiguous.
-  await wrapper.find('[aria-label="More actions"]').trigger("click");
-  await wrapper.vm.$nextTick();
+  const trigger = wrapper.find('[aria-label="More actions"]');
+  await trigger.trigger("pointerdown", { button: 0, ctrlKey: false });
+  await trigger.trigger("click");
+  await flushPromises();
+}
+
+function portaledMenu(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>('[role="menu"]');
 }
 
 async function clickFetchAll(wrapper: ReturnType<typeof mount>): Promise<void> {
   await openActions(wrapper);
-  const fetchButton = wrapper.findAll("button").find((b) => b.text().includes("Fetch all"));
-  expect(fetchButton).toBeTruthy();
-  await fetchButton!.trigger("click");
+  const fetchItem = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
+    el.textContent?.includes("Fetch all"),
+  );
+  expect(fetchItem).toBeTruthy();
+  fetchItem!.click();
   await flush();
 }
 
@@ -130,11 +138,12 @@ describe("AppHeader.vue fetch all feedback", () => {
     store.fetchAllTotal = 7;
     await openActions(wrapper);
 
-    expect(wrapper.text()).toContain("Fetching alpha (2 of 7)");
-    const stop = wrapper.findAll("button").find((b) => b.text() === "Stop");
+    const menu = portaledMenu();
+    expect(menu?.textContent).toContain("Fetching alpha (2 of 7)");
+    const stop = [...(menu?.querySelectorAll("button") ?? [])].find((b) => b.textContent?.trim() === "Stop");
     expect(stop, "a running sweep must offer a Stop").toBeTruthy();
 
-    await stop!.trigger("click");
+    stop!.click();
     await flush();
     expect(cancelSpy).toHaveBeenCalled();
   });
@@ -148,10 +157,11 @@ describe("AppHeader.vue fetch all feedback", () => {
     store.fetchAllCancelRequested = true;
     await openActions(wrapper);
 
-    expect(wrapper.text()).toContain("Stopping…");
-    const stopping = wrapper.findAll("button").find((b) => b.text() === "Stopping…");
-    expect(stopping!.attributes("disabled")).toBeDefined();
-    await stopping!.trigger("click");
+    const menu = portaledMenu();
+    expect(menu?.textContent).toContain("Stopping…");
+    const stopping = [...(menu?.querySelectorAll("button") ?? [])].find((b) => b.textContent?.trim() === "Stopping…");
+    expect(stopping!.hasAttribute("disabled")).toBe(true);
+    stopping!.click();
     await flush();
     expect(cancelSpy).not.toHaveBeenCalled();
   });
@@ -235,5 +245,44 @@ describe("AppHeader.vue fetch all feedback", () => {
     };
     await flush();
     expect(toast.error).toHaveBeenCalledWith("Couldn't fetch", { description: "the network went away" });
+  });
+});
+
+describe("AppHeader.vue keyboard dropdown navigation", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    activeWrapper?.unmount();
+    activeWrapper = undefined;
+    vi.restoreAllMocks();
+  });
+
+  it("opens actions DropdownMenu via trigger, navigates portaled menuitem with ArrowDown, and restores focus on Escape", async () => {
+    const wrapper = mountHeader();
+    const trigger = wrapper.get<HTMLElement>('[aria-label="More actions"]');
+    trigger.element.focus();
+
+    await trigger.trigger("pointerdown", { button: 0, ctrlKey: false });
+    await trigger.trigger("click");
+    await flush();
+
+    const menu = document.body.querySelector<HTMLElement>('[role="menu"]');
+    expect(menu).not.toBeNull();
+    const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.length).toBeGreaterThan(1);
+
+    menu!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    await flush();
+    expect(items.some((item) => item === document.activeElement)).toBe(true);
+
+    menu!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    await flush();
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger.element);
   });
 });

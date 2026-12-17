@@ -46,6 +46,7 @@
     },
   },
   "patchedDependencies": {
+    "@formkit/drag-and-drop@0.6.3": "patches/@formkit%2Fdrag-and-drop@0.6.3.patch",
     "vue-sonner@2.0.9": "patches/vue-sonner@2.0.9.patch",
     "local-pkg@1.2.1": "patches/local-pkg@1.2.1.patch",
     "@formkit/auto-animate@0.10.0": "patches/@formkit%2Fauto-animate@0.10.0.patch",

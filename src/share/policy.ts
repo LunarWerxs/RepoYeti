@@ -310,6 +310,7 @@ export const OWNER_ONLY: readonly string[] = [
   "POST /api/mcp",
   "GET /api/approvals",
   "GET /api/approvals/receipts",
+  "POST /api/approvals/wait",
   "GET /api/approvals/:id",
   "POST /api/approvals/:id/approve",
   "POST /api/approvals/:id/deny",

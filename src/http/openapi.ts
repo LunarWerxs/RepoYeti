@@ -78,7 +78,9 @@ import {
   BranchListResponse,
   StashListResponse,
   TagListResponse,
+  ApprovalWaitResponse,
 } from "./response-schemas.ts";
+import { ApprovalWaitSchema } from "./routes/approvals.ts";
 
 /** One curated entry per route, keyed by `"<METHOD> <hono-path>"` exactly as Hono registers it. */
 interface RouteMeta {
@@ -432,6 +434,12 @@ export const META: Record<string, RouteMeta> = {
   // ── ⭐ Agent Safety Rail — pending MCP mutating-call approvals ──────────────────────
   "GET /api/approvals": { summary: "List MCP tool calls currently pending owner approve/deny.", tags: ["mcp"] },
   "GET /api/approvals/receipts": { summary: "Signed receipts of past MCP approval decisions: the digest of the exact tool call, who decided, whether it ran or was refused and why.", tags: ["mcp"] },
+  "POST /api/approvals/wait": {
+    summary: "Queue a mutating MCP tool call on the daemon's approval rail and wait for the verdict.",
+    body: ApprovalWaitSchema,
+    response: ApprovalWaitResponse,
+    tags: ["mcp"],
+  },
   "GET /api/approvals/:id": { summary: "One pending MCP call with its full request (arguments bounded, secret-looking fields hidden).", tags: ["mcp"] },
   "POST /api/approvals/:id/approve": { summary: "Approve a pending MCP mutating tool call.", tags: ["mcp"] },
   "POST /api/approvals/:id/deny": { summary: "Deny a pending MCP mutating tool call.", tags: ["mcp"] },
