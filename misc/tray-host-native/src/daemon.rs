@@ -23,7 +23,9 @@ mod tests;
 pub(crate) use death::{forget_last_death, last_death_info, DeathInfo, CHILD_PID};
 pub(crate) use http::{post, request_shutdown};
 pub(crate) use log::tray_log;
-pub(crate) use probe::{live_probe, live_url, port_accepts, revive_ports, wait_for_url, Health};
+pub(crate) use probe::{
+    live_probe, live_url, port_accepts, read_pointer, revive_ports, wait_for_url, Health,
+};
 pub(crate) use spawn::spawn;
 pub(crate) use stop::{port_pids, stop, taskkill, wait_port_free};
 pub(crate) use witness::witness;

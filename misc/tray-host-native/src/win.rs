@@ -29,6 +29,8 @@ pub const WM_LBUTTONDBLCLK: u32 = 0x0203;
 pub const WM_APP_TRAY: u32 = 0x0400 + 1;
 /// A background worker finished; wParam carries its outcome.
 pub const WM_APP_WORKER_DONE: u32 = 0x0400 + 2;
+/// Background health tick has a UI update (tip/balloon); lParam holds a boxed `HealthUiUpdate`.
+pub const WM_APP_HEALTH_UPDATE: u32 = 0x0400 + 3;
 
 pub const NIM_ADD: u32 = 0;
 pub const NIM_MODIFY: u32 = 1;
@@ -275,6 +277,177 @@ extern "system" {
     ) -> HINSTANCE;
 }
 
+pub const AF_INET: u32 = 2;
+pub const AF_INET6: u32 = 23;
+pub const TCP_TABLE_OWNER_PID_LISTENER: u32 = 3;
+const NO_ERROR: u32 = 0;
+const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MIB_TCPROW_OWNER_PID {
+    pub dwState: u32,
+    pub dwLocalAddr: u32,
+    pub dwLocalPort: u32,
+    pub dwRemoteAddr: u32,
+    pub dwRemotePort: u32,
+    pub dwOwningPid: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MIB_TCP6ROW_OWNER_PID {
+    pub ucLocalAddr: [u8; 16],
+    pub dwLocalScopeId: u32,
+    pub dwLocalPort: u32,
+    pub ucRemoteAddr: [u8; 16],
+    pub dwRemoteScopeId: u32,
+    pub dwRemotePort: u32,
+    pub dwState: u32,
+    pub dwOwningPid: u32,
+}
+
+#[link(name = "iphlpapi")]
+extern "system" {
+    pub fn GetExtendedTcpTable(
+        pTcpTable: *mut c_void,
+        pdwSize: *mut u32,
+        bOrder: i32,
+        ulAf: u32,
+        TableClass: u32,
+        Reserved: u32,
+    ) -> u32;
+}
+
+fn push_unique_pid(out: &mut Vec<u32>, pid: u32) {
+    if pid > 0 && !out.contains(&pid) {
+        out.push(pid);
+    }
+}
+
+/// Parse a `MIB_TCPTABLE_OWNER_PID` byte buffer for listeners on `port`, with strict bounds checks.
+pub fn parse_tcp4_table(bytes: &[u8], port: u16, out: &mut Vec<u32>) {
+    let header = std::mem::size_of::<u32>();
+    if bytes.len() < header {
+        return;
+    }
+    let count = u32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    let row_size = std::mem::size_of::<MIB_TCPROW_OWNER_PID>();
+    let Some(rows_bytes) = count.checked_mul(row_size) else {
+        return;
+    };
+    let Some(total) = header.checked_add(rows_bytes) else {
+        return;
+    };
+    if total > bytes.len() {
+        return;
+    }
+    for i in 0..count {
+        let off = header + i * row_size;
+        let row = unsafe {
+            std::ptr::read_unaligned(bytes.as_ptr().add(off) as *const MIB_TCPROW_OWNER_PID)
+        };
+        if u16::from_be(row.dwLocalPort as u16) == port {
+            push_unique_pid(out, row.dwOwningPid);
+        }
+    }
+}
+
+/// Parse a `MIB_TCP6TABLE_OWNER_PID` byte buffer for listeners on `port`, with strict bounds checks.
+pub fn parse_tcp6_table(bytes: &[u8], port: u16, out: &mut Vec<u32>) {
+    let header = std::mem::size_of::<u32>();
+    if bytes.len() < header {
+        return;
+    }
+    let count = u32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    let row_size = std::mem::size_of::<MIB_TCP6ROW_OWNER_PID>();
+    let Some(rows_bytes) = count.checked_mul(row_size) else {
+        return;
+    };
+    let Some(total) = header.checked_add(rows_bytes) else {
+        return;
+    };
+    if total > bytes.len() {
+        return;
+    }
+    for i in 0..count {
+        let off = header + i * row_size;
+        let row = unsafe {
+            std::ptr::read_unaligned(bytes.as_ptr().add(off) as *const MIB_TCP6ROW_OWNER_PID)
+        };
+        if u16::from_be(row.dwLocalPort as u16) == port {
+            push_unique_pid(out, row.dwOwningPid);
+        }
+    }
+}
+
+fn fetch_tcp_table(af: u32) -> Option<Vec<u8>> {
+    let mut size: u32 = 0;
+    let first = unsafe {
+        GetExtendedTcpTable(
+            null_mut(),
+            &mut size,
+            0,
+            af,
+            TCP_TABLE_OWNER_PID_LISTENER,
+            0,
+        )
+    };
+    if first != ERROR_INSUFFICIENT_BUFFER && first != NO_ERROR {
+        return None;
+    }
+    for _ in 0..4 {
+        let len = size as usize;
+        if len == 0 {
+            return Some(Vec::new());
+        }
+        // Allocate as Vec<u32> so the buffer satisfies 4-byte alignment for the table header/rows.
+        let mut buf = vec![0u32; len.div_ceil(4)];
+        let ret = unsafe {
+            GetExtendedTcpTable(
+                buf.as_mut_ptr() as *mut c_void,
+                &mut size,
+                0,
+                af,
+                TCP_TABLE_OWNER_PID_LISTENER,
+                0,
+            )
+        };
+        if ret == NO_ERROR {
+            let cap_bytes = buf.len() * 4;
+            let actual = (size as usize).min(cap_bytes);
+            let mut out = vec![0u8; actual];
+            unsafe {
+                std::ptr::copy_nonoverlapping(buf.as_ptr() as *const u8, out.as_mut_ptr(), actual);
+            }
+            return Some(out);
+        }
+        if ret != ERROR_INSUFFICIENT_BUFFER {
+            return None;
+        }
+    }
+    None
+}
+
+/// PIDs LISTENING on `port` across IPv4 and IPv6 via `iphlpapi!GetExtendedTcpTable`.
+/// Returns `None` if neither table could be queried, letting callers fall back if desired.
+pub fn tcp_listener_pids(port: u16) -> Option<Vec<u32>> {
+    let mut pids = Vec::new();
+    let v4 = fetch_tcp_table(AF_INET);
+    if let Some(ref bytes) = v4 {
+        parse_tcp4_table(bytes, port, &mut pids);
+    }
+    let v6 = fetch_tcp_table(AF_INET6);
+    if let Some(ref bytes) = v6 {
+        parse_tcp6_table(bytes, port, &mut pids);
+    }
+    if v4.is_none() && v6.is_none() {
+        None
+    } else {
+        Some(pids)
+    }
+}
+
 /// A NUL-terminated UTF-16 buffer, which is what every W-suffixed Win32 entry point wants.
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -334,5 +507,83 @@ pub fn message_box(caption: &str, text: &str, kind: u32) {
     let t = wide(text);
     unsafe {
         MessageBoxW(null_mut(), t.as_ptr(), c.as_ptr(), MB_OK | kind);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tcp4_table_parser_handles_bounds_and_port_endianness() {
+        let mut out = Vec::new();
+        // Truncated header
+        parse_tcp4_table(&[1, 0], 7787, &mut out);
+        assert!(out.is_empty());
+
+        // Count claims 1 row but bytes are missing
+        parse_tcp4_table(&1u32.to_ne_bytes(), 7787, &mut out);
+        assert!(out.is_empty());
+
+        // Valid table with 3 rows: match (pid 4242), duplicate (pid 4242), zero pid, other port
+        let row_match = MIB_TCPROW_OWNER_PID {
+            dwState: 2,
+            dwLocalAddr: 0,
+            dwLocalPort: u32::from(7787u16.to_be()),
+            dwRemoteAddr: 0,
+            dwRemotePort: 0,
+            dwOwningPid: 4242,
+        };
+        let row_zero = MIB_TCPROW_OWNER_PID {
+            dwOwningPid: 0,
+            ..row_match
+        };
+        let row_other = MIB_TCPROW_OWNER_PID {
+            dwLocalPort: u32::from(8080u16.to_be()),
+            dwOwningPid: 9999,
+            ..row_match
+        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&4u32.to_ne_bytes());
+        for row in [row_match, row_match, row_zero, row_other] {
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    &row as *const MIB_TCPROW_OWNER_PID as *const u8,
+                    std::mem::size_of::<MIB_TCPROW_OWNER_PID>(),
+                )
+            };
+            buf.extend_from_slice(bytes);
+        }
+        parse_tcp4_table(&buf, 7787, &mut out);
+        assert_eq!(out, vec![4242]);
+    }
+
+    #[test]
+    fn tcp6_table_parser_handles_bounds_and_port_endianness() {
+        let mut out = Vec::new();
+        parse_tcp6_table(&u32::MAX.to_ne_bytes(), 7787, &mut out);
+        assert!(out.is_empty());
+
+        let row_match = MIB_TCP6ROW_OWNER_PID {
+            ucLocalAddr: [0; 16],
+            dwLocalScopeId: 0,
+            dwLocalPort: u32::from(7787u16.to_be()),
+            ucRemoteAddr: [0; 16],
+            dwRemoteScopeId: 0,
+            dwRemotePort: 0,
+            dwState: 2,
+            dwOwningPid: 5150,
+        };
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&1u32.to_ne_bytes());
+        let bytes = unsafe {
+            std::slice::from_raw_parts(
+                &row_match as *const MIB_TCP6ROW_OWNER_PID as *const u8,
+                std::mem::size_of::<MIB_TCP6ROW_OWNER_PID>(),
+            )
+        };
+        buf.extend_from_slice(bytes);
+        parse_tcp6_table(&buf, 7787, &mut out);
+        assert_eq!(out, vec![5150]);
     }
 }

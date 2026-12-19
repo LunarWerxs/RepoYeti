@@ -1,7 +1,7 @@
 //! The window procedure: every message the tray window gets, each sent to its own small handler.
 
-use crate::tray::health::health_tick;
-use crate::tray::icon::{balloon, sync_icon_visibility, ICON_SHOWN, TASKBAR_CREATED};
+use crate::tray::health::{health_tick, HealthUiUpdate};
+use crate::tray::icon::{balloon, set_tip, sync_icon_visibility, ICON_SHOWN, TASKBAR_CREATED};
 use crate::tray::menu::{open_current_ui, show_menu};
 use crate::tray::quit::{quit_app, sentinel_tick};
 use crate::tray::worker::{restart_in_mode, start_action, start_worker};
@@ -29,6 +29,10 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, msg: u32, w: WPARAM, l: LP
         }
         WM_APP_WORKER_DONE => {
             on_worker_done(w);
+            0
+        }
+        WM_APP_HEALTH_UPDATE => {
+            on_health_update(l);
             0
         }
         WM_DESTROY => {
@@ -79,9 +83,23 @@ fn on_command(h: HWND, w: WPARAM) {
 
 fn on_timer(h: HWND, w: WPARAM) {
     match w {
-        TIMER_HEALTH => health_tick(),
+        TIMER_HEALTH => health_tick(h),
         TIMER_SENTINEL => sentinel_tick(h),
         _ => {}
+    }
+}
+
+/// Apply tip/balloon updates posted from the background health tick on the UI thread.
+unsafe fn on_health_update(l: LPARAM) {
+    if l == 0 {
+        return;
+    }
+    let update = Box::from_raw(l as *mut HealthUiUpdate);
+    if let Some(health) = update.tip {
+        set_tip(health);
+    }
+    if let Some((text, flag)) = update.balloon {
+        balloon(&text, flag);
     }
 }
 

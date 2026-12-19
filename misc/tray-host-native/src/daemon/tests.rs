@@ -1,5 +1,5 @@
 use super::death::{take_last_death, watch_child};
-use super::log::{log_line, log_path};
+use super::log::{log_line, log_path, rotate_if_over};
 use super::probe::{health_of, Health};
 use super::spawn::spawn;
 use super::witness::{describe_exit, watch_pid};
@@ -264,7 +264,90 @@ mod death_record_tests {
     #[test]
     fn logging_never_panics_on_an_unwritable_path() {
         // A witness must never be a dependency: the tray keeps running the app regardless.
-        let bad = PathBuf::from("Z:\no-such-drive\nested\tray.log");
+        let bad = PathBuf::from("Z:\\no-such-drive\\nested\\tray.log");
         log_line(&bad, "this must not panic");
+    }
+
+    #[test]
+    fn tray_log_rotates_at_2_mib_and_falls_back_in_place_on_sharing_violation() {
+        use std::io::Write;
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = std::env::temp_dir().join(format!(
+            "tray_log_rotate_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let log = dir.join("Tray.log");
+        let rotated = dir.join("Tray.log.1");
+        let onset = dir.join("Tray.log.onset");
+
+        // 1. Normal rotation past the 2 MiB cap moves to .1 and writes the new line cleanly.
+        let over_2mib = vec![b'A'; 2 * 1024 * 1024 + 128];
+        std::fs::write(&log, &over_2mib).expect("seed >2 MiB log");
+        log_line(&log, "after-rename");
+        assert!(rotated.exists(), "expected Tray.log.1 after normal rotate");
+        assert_eq!(
+            std::fs::metadata(&rotated).unwrap().len(),
+            over_2mib.len() as u64
+        );
+        let after = std::fs::read_to_string(&log).expect("read rotated Tray.log");
+        assert!(after.contains("after-rename"), "got: {after}");
+        assert!(after.len() < 1024, "expected fresh log, got {} bytes", after.len());
+
+        // 2. Sharing-violation fallback: hold Tray.log open with FILE_SHARE_READ | FILE_SHARE_WRITE
+        // (no FILE_SHARE_DELETE) so rename fails with OS error 32, and verify .onset + set_len(0).
+        let mut header_seed = vec![b'H'; 64 * 1024];
+        header_seed[..12].copy_from_slice(b"ONSET-HEADER");
+        let mut tail_seed = vec![b'T'; 1024];
+        tail_seed[..4].copy_from_slice(b"TAIL");
+        {
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&log)
+                .expect("reseed log");
+            f.write_all(&header_seed).unwrap();
+            f.write_all(&tail_seed).unwrap();
+        }
+        // Hold without FILE_SHARE_DELETE (share_mode = FILE_SHARE_READ | FILE_SHARE_WRITE = 3).
+        let holder = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(3)
+            .open(&log)
+            .expect("open holder without delete share");
+
+        rotate_if_over(&log, 64 * 1024);
+        assert_eq!(
+            std::fs::metadata(&log).unwrap().len(),
+            0,
+            "expected in-place truncation on sharing violation"
+        );
+        let saved_onset = std::fs::read(&onset).expect("read .onset");
+        assert_eq!(saved_onset.len(), 64 * 1024);
+        assert!(saved_onset.starts_with(b"ONSET-HEADER"));
+
+        // Subsequent in-place truncation must NOT overwrite an existing .onset.
+        {
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(&log)
+                .unwrap();
+            f.write_all(&vec![b'X'; 70 * 1024]).unwrap();
+        }
+        rotate_if_over(&log, 64 * 1024);
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), 0);
+        let saved_onset_2 = std::fs::read(&onset).expect("re-read .onset");
+        assert!(saved_onset_2.starts_with(b"ONSET-HEADER"));
+
+        drop(holder);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

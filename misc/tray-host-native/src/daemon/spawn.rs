@@ -1,7 +1,7 @@
 //! Launching the daemon, and the stderr log each launch writes to.
 
 use super::death::{take_last_death, watch_child, CHILD_PID};
-use super::log::{log_line, log_path};
+use super::log::{append_line, log_line, log_path, rotate_if_over};
 use super::{CREATE_NO_WINDOW, SAFE_MODE};
 use crate::config::Config;
 use std::fs::OpenOptions;
@@ -94,11 +94,9 @@ fn open_stderr_log(cfg: &Config, why: &str) -> Option<(std::fs::File, PathBuf, u
     let dir = home.join("logs");
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join("daemon-stderr.log");
-    if std::fs::metadata(&path).is_ok_and(|m| m.len() > STDERR_LOG_MAX) {
-        let _ = std::fs::rename(&path, dir.join("daemon-stderr.log.1"));
-    }
+    rotate_if_over(&path, STDERR_LOG_MAX);
     // The command as CONFIGURED: its {TOKEN} placeholder is still a placeholder here.
-    log_line(&path, &format!("-- {why}: {} --", cfg.start_command));
+    append_line(&path, &format!("-- {why}: {} --", cfg.start_command));
     let file = OpenOptions::new()
         .create(true)
         .append(true)

@@ -80,7 +80,7 @@ fn probe(host: &str, port: u16, service: &str, timeout: Duration) -> Option<Heal
 }
 
 /// The runtime pointer (the info file) parsed as JSON, or None when it is missing or unreadable.
-pub(super) fn read_pointer(cfg: &Config) -> Option<Json> {
+pub(crate) fn read_pointer(cfg: &Config) -> Option<Json> {
     std::fs::read_to_string(&cfg.info_file)
         .ok()
         .and_then(|s| crate::json::parse(&s))
@@ -97,15 +97,19 @@ pub(super) fn read_pointer(cfg: &Config) -> Option<Json> {
 /// The configured host and preferred port remain the fallback for the window before the pointer
 /// exists. Identity is validated either way; a pointer is never trusted on its own.
 pub fn live_url(cfg: &Config, timeout: Duration) -> Option<String> {
-    live_probe(cfg, timeout).map(|(url, _)| url)
+    let pointer = read_pointer(cfg);
+    live_probe(cfg, pointer.as_ref(), timeout).map(|(url, _)| url)
 }
 
 /// `live_url` with the health the probe read alongside it. The watchdog's tick takes both from this
 /// one request, so the tray's tooltip shows the version without a second probe.
-pub fn live_probe(cfg: &Config, timeout: Duration) -> Option<(String, Health)> {
-    let pointer = read_pointer(cfg);
-    pointed_url_probe(pointer.as_ref(), cfg, timeout)
-        .or_else(|| pointed_port_probe(pointer.as_ref(), cfg, timeout))
+pub fn live_probe(
+    cfg: &Config,
+    pointer: Option<&Json>,
+    timeout: Duration,
+) -> Option<(String, Health)> {
+    pointed_url_probe(pointer, cfg, timeout)
+        .or_else(|| pointed_port_probe(pointer, cfg, timeout))
         .or_else(|| probe_endpoint(&cfg.url_host, cfg.port, cfg, timeout))
 }
 
@@ -152,14 +156,9 @@ fn probe_endpoint(
 /// daemon whose event loop is blocked still accepts here and a dead one does not. Measured
 /// against a Bun server frozen in a busy loop: the connect took under 1 ms while the request got
 /// nothing for the whole freeze. The watchdog reads this as busy, not dead.
-pub fn port_accepts(cfg: &Config, timeout: Duration) -> bool {
-    let pointer = read_pointer(cfg);
+pub fn port_accepts(cfg: &Config, pointer: Option<&Json>, timeout: Duration) -> bool {
     let mut targets = Vec::new();
-    if let Some(target) = pointer
-        .as_ref()
-        .and_then(|v| v.str_at("url"))
-        .and_then(split_url)
-    {
+    if let Some(target) = pointer.and_then(|v| v.str_at("url")).and_then(split_url) {
         targets.push(target);
     }
     if cfg.port != 0 {
@@ -172,9 +171,9 @@ pub fn port_accepts(cfg: &Config, timeout: Duration) -> bool {
 
 /// The ports a replacement daemon would collide on: the configured one and the one the runtime
 /// pointer names.
-pub fn revive_ports(cfg: &Config) -> Vec<u16> {
+pub fn revive_ports(cfg: &Config, pointer: Option<&Json>) -> Vec<u16> {
     let mut ports = Vec::new();
-    let pointed = read_pointer(cfg).and_then(|v| v.str_at("url").and_then(port_of));
+    let pointed = pointer.and_then(|v| v.str_at("url").and_then(port_of));
     for p in [Some(cfg.port), pointed].into_iter().flatten() {
         if p > 0 && !ports.contains(&p) {
             ports.push(p);

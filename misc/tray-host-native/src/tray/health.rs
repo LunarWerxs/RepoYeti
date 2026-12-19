@@ -1,43 +1,103 @@
 //! The health tick: probe the daemon on a timer, run the watchdog on the answer, and act on its
 //! verdict (keep the URL, or report and revive a dead daemon).
 
-use crate::tray::icon::{balloon, set_tip, sync_icon_visibility};
+use crate::json::Json;
+use crate::tray::icon::sync_icon_visibility;
 use crate::tray::watchdog::Verdict;
 use crate::tray::watchdog_status;
 use crate::win::*;
 use crate::{app, daemon, set_url, App};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-pub(crate) fn health_tick() {
+/// Guard so at most one background health tick runs at a time; timer ticks never pile up.
+static HEALTH_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct InFlightGuard;
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        HEALTH_IN_FLIGHT.store(false, Ordering::SeqCst);
+    }
+}
+
+/// UI-thread updates produced by a background health tick, delivered via `WM_APP_HEALTH_UPDATE`.
+pub(crate) struct HealthUiUpdate {
+    pub tip: Option<Option<daemon::Health>>,
+    pub balloon: Option<(String, u32)>,
+}
+
+fn post_ui_update(hwnd_val: usize, update: HealthUiUpdate) {
+    let ptr = Box::into_raw(Box::new(update));
+    let sent = unsafe { PostMessageW(hwnd_val as HWND, WM_APP_HEALTH_UPDATE, 0, ptr as LPARAM) };
+    if sent == 0 {
+        // Window is gone; reclaim the allocation so shutdown never leaks it.
+        unsafe { drop(Box::from_raw(ptr)) };
+    }
+}
+
+pub(crate) fn health_tick(hwnd: HWND) {
     let a = app();
-    // The visibility sync runs FIRST and unconditionally, so "hide tray icon" keeps working even
-    // when every other guard below stands the watchdog down.
+    // The visibility sync runs FIRST and unconditionally on the UI thread, so "hide tray icon"
+    // keeps working even when every other guard below stands the watchdog down.
     sync_icon_visibility();
 
     // Quit is tearing the app down and kills this timer next: there is nothing left to watch.
     if a.intentional_stop.load(Ordering::Relaxed) {
         return;
     }
+    // Never pile up overlapping ticks if a probe or revive is still running.
+    if HEALTH_IN_FLIGHT.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let hwnd_val = hwnd as usize;
+    let spawned = std::thread::Builder::new().spawn(move || {
+        let _guard = InFlightGuard;
+        run_health_tick(hwnd_val);
+    });
+    if spawned.is_err() {
+        HEALTH_IN_FLIGHT.store(false, Ordering::SeqCst);
+    }
+}
+
+fn run_health_tick(hwnd_val: usize) {
+    let a = app();
+    // Quit may have raced with thread startup.
+    if a.intentional_stop.load(Ordering::Relaxed) {
+        return;
+    }
+    // Single runtime.json read per tick, shared across probe, port check, witness, and revive.
+    let pointer = daemon::read_pointer(&a.cfg);
+    let ptr_ref = pointer.as_ref();
+
     // Probe BEFORE any guard, so a guard that stands the watchdog down still knows the daemon is
     // dead and can say so. The guards used to return ahead of the probe, silently.
-    let probe = daemon::live_probe(&a.cfg, daemon::PROBE_POLL);
+    let probe = daemon::live_probe(&a.cfg, ptr_ref, daemon::PROBE_POLL);
     let health = probe.as_ref().map(|(_, health)| health.clone());
     let url = probe.map(|(url, _)| url);
     let listening = url.is_none()
-        && port_is_held(daemon::port_accepts(&a.cfg, daemon::PROBE_POLL), || {
-            daemon::revive_ports(&a.cfg)
-                .into_iter()
-                .flat_map(daemon::port_pids)
-                .collect()
-        });
+        && port_is_held(
+            daemon::port_accepts(&a.cfg, ptr_ref, daemon::PROBE_POLL),
+            || {
+                daemon::revive_ports(&a.cfg, ptr_ref)
+                    .into_iter()
+                    .flat_map(daemon::port_pids)
+                    .collect()
+            },
+        );
     let verdict = judge(a, url.is_some(), listening);
     // One missed probe is a hiccup, and the tip keeps what it said. Every other verdict follows the
     // probe, so a daemon that died (or is not ours) stops showing its old version.
     if verdict != Verdict::Hiccup {
-        set_tip(health);
+        post_ui_update(
+            hwnd_val,
+            HealthUiUpdate {
+                tip: Some(health),
+                balloon: None,
+            },
+        );
     }
-    act_on(a, verdict, url);
+    act_on(a, hwnd_val, verdict, url, ptr_ref);
 }
 
 /// Whether a live process holds the daemon's port though it did not answer. A connect alone misses
@@ -83,7 +143,7 @@ fn judge(a: &App, alive: bool, listening: bool) -> Verdict {
 }
 
 /// Acts on one tick's verdict: a live daemon keeps its URL, and a dead one is reported and revived.
-fn act_on(a: &App, verdict: Verdict, url: Option<String>) {
+fn act_on(a: &App, hwnd_val: usize, verdict: Verdict, url: Option<String>, pointer: Option<&Json>) {
     match verdict {
         Verdict::Alive | Verdict::Rearmed => {
             set_url(url);
@@ -91,7 +151,7 @@ fn act_on(a: &App, verdict: Verdict, url: Option<String>) {
             // hands over to a daemon that is not our child. A later revive must not claim it.
             daemon::forget_last_death();
             // Whoever started this daemon, hold its exit code for the day it ends.
-            daemon::witness(&a.cfg);
+            daemon::witness(&a.cfg, pointer);
         }
         Verdict::Hiccup | Verdict::StandDown(_) => {}
         Verdict::Backoff { first } => {
@@ -104,18 +164,24 @@ fn act_on(a: &App, verdict: Verdict, url: Option<String>) {
                     "Restart now"
                 };
                 let clock = a.watchdog.lock().unwrap().next_revive_clock();
-                balloon(
-                    &format!(
-                        "{} keeps crashing. Auto-restart retries at {clock}, and backs off longer while it keeps failing. Use {hint}.",
-                        a.cfg.display_name
-                    ),
-                    NIIF_ERROR,
+                post_ui_update(
+                    hwnd_val,
+                    HealthUiUpdate {
+                        tip: None,
+                        balloon: Some((
+                            format!(
+                                "{} keeps crashing. Auto-restart retries at {clock}, and backs off longer while it keeps failing. Use {hint}.",
+                                a.cfg.display_name
+                            ),
+                            NIIF_ERROR,
+                        )),
+                    },
                 );
             }
         }
         Verdict::Revive => {
             note_unclean_exit(a);
-            revive(a);
+            revive(a, hwnd_val, pointer);
         }
     }
 }
@@ -152,7 +218,7 @@ pub(crate) fn reap_port_owners(
     owners()
 }
 
-fn revive(a: &App) {
+fn revive(a: &App, hwnd_val: usize, pointer: Option<&Json>) {
     a.started_by_us.store(true, Ordering::Relaxed);
 
     // REAP THE PREDECESSOR FIRST. A daemon that missed three consecutive probes is not always
@@ -175,7 +241,7 @@ fn revive(a: &App) {
     // AgentHydra, 2026-10-21: a daemon frozen 222 s was not the wrapper's child any more, the kill
     // above missed it, and the spawn below started a second daemon beside it. Whatever still owns
     // the daemon's port is the old daemon: kill it, and spawn only once the port is free.
-    let ports = daemon::revive_ports(&a.cfg);
+    let ports = daemon::revive_ports(&a.cfg, pointer);
     let left = reap_port_owners(
         || ports.iter().flat_map(|p| daemon::port_pids(*p)).collect(),
         daemon::taskkill,
@@ -197,8 +263,14 @@ fn revive(a: &App) {
     );
 
     daemon::spawn(&a.cfg, &a.token, "watchdog revive");
-    balloon(
-        &format!("{} stopped unexpectedly - restarting.", a.cfg.display_name),
-        NIIF_WARNING,
+    post_ui_update(
+        hwnd_val,
+        HealthUiUpdate {
+            tip: None,
+            balloon: Some((
+                format!("{} stopped unexpectedly - restarting.", a.cfg.display_name),
+                NIIF_WARNING,
+            )),
+        },
     );
 }

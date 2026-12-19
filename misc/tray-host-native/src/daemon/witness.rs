@@ -2,9 +2,10 @@
 
 use super::http::split_url;
 use super::log::{log_line, log_path};
-use super::probe::{health_ok, read_pointer};
+use super::probe::health_ok;
 use super::PROBE_POLL;
 use crate::config::Config;
+use crate::json::Json;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
@@ -22,8 +23,8 @@ static WITNESSED_PID: AtomicU32 = AtomicU32::new(0);
 ///
 /// Called on every tick that finds the daemon answering. A pid already being watched costs one
 /// pointer read; a new one is opened once and waited on in a parked thread, like `watch_child`.
-pub fn witness(cfg: &Config) {
-    let Some(pointer) = read_pointer(cfg) else {
+pub fn witness(cfg: &Config, pointer: Option<&Json>) {
+    let Some(pointer) = pointer else {
         return;
     };
     let pid = pointer.num_at("pid").map(|n| n as u32).unwrap_or(0);

@@ -8,11 +8,20 @@ use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// PIDs LISTENING on a port, via netstat (always present).
+/// PIDs LISTENING on a port via `iphlpapi!GetExtendedTcpTable` (IPv4 and IPv6), falling back to
+/// plain `netstat -ano` only if the Win32 call fails.
+pub fn port_pids(port: u16) -> Vec<u32> {
+    if let Some(pids) = crate::win::tcp_listener_pids(port) {
+        return pids;
+    }
+    port_pids_netstat(port)
+}
+
+/// Fallback: PIDs LISTENING on a port, via netstat (always present).
 ///
 /// Plain `netstat -ano`, NOT `-p tcp`, so IPv4 and IPv6 listeners are both included. That omission
 /// is deliberate in the original and must not be "cleaned up".
-pub fn port_pids(port: u16) -> Vec<u32> {
+fn port_pids_netstat(port: u16) -> Vec<u32> {
     let Ok(out) = Command::new("netstat")
         .args(["-ano"])
         .creation_flags(CREATE_NO_WINDOW)
