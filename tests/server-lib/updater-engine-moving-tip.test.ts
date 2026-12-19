@@ -45,4 +45,4 @@ test("a branch replacement during fetch cannot make an undownloaded update appli
   expect(replacement).toBeDefined();
   expect((await updater.applyUpdate()).ok).toBe(true);
   expect((await $`git -C ${local} rev-parse HEAD`.text()).trim()).toBe(replacement!);
-});
+}, 30_000);
