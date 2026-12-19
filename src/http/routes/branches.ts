@@ -13,6 +13,7 @@ import {
   redoRepo,
 } from "../../service/index.ts";
 import { requireId, withRepo, actionJson } from "../respond.ts";
+import { trackClick } from "../../telemetry.ts";
 
 export function register(app: Hono, { cfg }: Deps): void {
   // ── branches (list / switch / create / delete) ───────────────────────────────
@@ -23,6 +24,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const p = await parseBody(c, CheckoutSchema);
     if (!p.ok) return p.res;
     const r = await checkoutRepo(id, p.data.branch.trim());
+    if (r.ok) void trackClick("git:checkout");
     return actionJson(c, cfg, r);
   });
   app.post("/api/repos/:id/branch", async (c) => {
@@ -31,6 +33,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const p = await parseBody(c, CreateBranchSchema);
     if (!p.ok) return p.res;
     const r = await createBranchRepo(id, p.data.name.trim(), p.data.switch !== false);
+    if (r.ok) void trackClick("git:branch-create");
     return actionJson(c, cfg, r, 201);
   });
   app.delete("/api/repos/:id/branch", async (c) => {
@@ -39,6 +42,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const p = await parseBody(c, DeleteBranchSchema);
     if (!p.ok) return p.res;
     const r = await deleteBranchRepo(id, p.data.name.trim());
+    if (r.ok) void trackClick("git:branch-delete");
     return actionJson(c, cfg, r);
   });
 
@@ -62,13 +66,17 @@ export function register(app: Hono, { cfg }: Deps): void {
     if (id instanceof Response) return id;
     const p = await parseBody(c, UndoRunSchema);
     if (!p.ok) return p.res;
-    return actionJson(c, cfg, await undoRepo(id, p.data.expect));
+    const r = await undoRepo(id, p.data.expect);
+    if (r.ok) void trackClick("git:undo");
+    return actionJson(c, cfg, r);
   });
   app.post("/api/repos/:id/redo", async (c) => {
     const id = gitOnly(c);
     if (id instanceof Response) return id;
     const p = await parseBody(c, UndoRunSchema);
     if (!p.ok) return p.res;
-    return actionJson(c, cfg, await redoRepo(id, p.data.expect));
+    const r = await redoRepo(id, p.data.expect);
+    if (r.ok) void trackClick("git:redo");
+    return actionJson(c, cfg, r);
   });
 }

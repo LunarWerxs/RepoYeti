@@ -28,6 +28,7 @@
 import { randomUUID } from "node:crypto";
 import { release as osRelease } from "node:os";
 import { type RepoYetiConfig, VERSION, loadConfig, saveConfig } from "./config.ts";
+import { checkin } from "./telemetry.ts";
 
 /** Studio's app-ping proxy: relays GitHub's releases/latest JSON for LunarWerxs/RepoYeti verbatim. */
 export const APP_PING_URL = "https://studio.connectionsapi.com/v1/app/repoyeti/latest";
@@ -138,4 +139,5 @@ export function fireBootPing(check: () => Promise<unknown>): void {
   void check().catch(() => {
     /* fire-and-forget: checkForUpdate already swallows its own errors, this is belt and braces */
   });
+  void checkin().catch(() => {});
 }

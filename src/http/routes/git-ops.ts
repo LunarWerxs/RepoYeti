@@ -1,8 +1,9 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { Deps } from "../deps.ts";
 import { jsonError } from "../../contract.ts";
 import { parseBody, CommitSchema, CommitSelectedSchema, SmartCommitSchema } from "../../schemas.ts";
 import {
+  type ActionOutcome,
   fetchRepo,
   pullRepo,
   pushRepo,
@@ -15,12 +16,20 @@ import {
 import { action, requireId, actionJson } from "../respond.ts";
 import { effectiveGuest } from "../../auth.ts";
 import { guestRepoView } from "../../share/redact.ts";
+import { trackClick } from "../../telemetry.ts";
 
 export function register(app: Hono, { cfg }: Deps): void {
+  const trackedAction =
+    (actionId: string, fn: (id: string) => Promise<ActionOutcome>) => async (c: Context) => {
+      const res = await action(cfg, fn)(c);
+      if (res.status < 400) void trackClick(actionId);
+      return res;
+    };
+
   // ── safe git actions ───────────────────────────────────────────────────────
-  app.post("/api/repos/:id/fetch", action(cfg, fetchRepo));
-  app.post("/api/repos/:id/pull", action(cfg, pullRepo));
-  app.post("/api/repos/:id/push", action(cfg, pushRepo));
+  app.post("/api/repos/:id/fetch", trackedAction("git:fetch", fetchRepo));
+  app.post("/api/repos/:id/pull", trackedAction("git:pull", pullRepo));
+  app.post("/api/repos/:id/push", trackedAction("git:push", pushRepo));
   app.post("/api/repos/:id/commit", async (c) => {
     const id = requireId(c);
     if (id instanceof Response) return id;
@@ -41,6 +50,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const r = p.data.expectedFingerprint
       ? await commitRepoWithFingerprint(id, message, p.data.expectedFingerprint)
       : await commitRepo(id, message, amend);
+    if (r.ok) void trackClick(amend ? "git:amend" : "git:commit");
     return actionJson(c, cfg, r);
   });
 
@@ -54,6 +64,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const message = (p.data.message ?? "").trim();
     if (!message) return jsonError(c, "NO_MESSAGE", "commit message required");
     const r = await commitSelectedRepo(id, message, p.data.paths);
+    if (r.ok) void trackClick("git:commit-selected");
     return actionJson(c, cfg, r);
   });
 
@@ -66,6 +77,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     const p = await parseBody(c, SmartCommitSchema);
     if (!p.ok) return p.res;
     const r = await smartCommitRepo(id, p.data.commits, p.data.sync === true);
+    if (r.ok) void trackClick("git:smart-commit");
     return actionJson(c, cfg, r);
   });
 
@@ -79,6 +91,7 @@ export function register(app: Hono, { cfg }: Deps): void {
     if (id instanceof Response) return id;
     const repo = await forceRefresh(id);
     if (!repo) return jsonError(c, "NOT_FOUND", "repo not found");
+    void trackClick("git:refresh");
     return c.json({ repo: effectiveGuest(c, cfg) ? guestRepoView(repo) : repo });
   });
 }
