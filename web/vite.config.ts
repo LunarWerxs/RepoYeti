@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
@@ -7,6 +7,12 @@ import vue from "@vitejs/plugin-vue";
 import Icons from "unplugin-icons/vite";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { registerTS } from "vue/compiler-sfc";
+import ts from "typescript-sfc";
+
+// TypeScript 7 (Go) ships no JS compiler API, so hand @vue/compiler-sfc the JS TypeScript compiler
+// for resolving imported types during `vite build`.
+registerTS(() => ts);
 
 // The daemon serves the built app from `web/dist` at its own origin, so the PWA
 // talks to /api and /oauth on the same host (no CORS). In dev, Vite proxies them
@@ -118,7 +124,10 @@ export default defineConfig({
   },
   plugins: [
     stripRemoteFontImport(),
-    vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === "connections-apps" } } }),
+    vue({
+      script: { fs: { fileExists: existsSync, readFile: (f) => readFileSync(f, "utf8") } },
+      template: { compilerOptions: { isCustomElement: (tag) => tag === "connections-apps" } },
+    }),
     tailwindcss(),
     // File-type glyphs for the changes tree (vscode-icons set), inlined at build time
     // and tree-shaken to only the icons imported in @/lib/file-icons. No runtime fetch.

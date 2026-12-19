@@ -23,7 +23,7 @@ defineEmits<{ toggle: [] }>();
   <component
     :is="collapsible ? 'button' : 'div'"
     :type="collapsible ? 'button' : undefined"
-    :aria-expanded="collapsible ? !collapsed : undefined"
+    v-bind="collapsible ? { 'aria-expanded': !collapsed } : {}"
     class="mb-2 flex w-full items-center gap-1.5 rounded-sm p-0.5 text-start text-xs font-semibold tracking-wide text-muted-foreground uppercase outline-none"
     :class="
       collapsible

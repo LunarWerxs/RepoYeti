@@ -34,11 +34,11 @@ if command -v bun >/dev/null 2>&1; then
   fi
   # The root typecheck is tsc over the daemon and never looks at web/. A Vue template reading a
   # store field that does not exist passed this gate cleanly and failed CI an hour later, so the
-  # web half runs here too. vue-tsc -b is incremental; the repeat cost is a second or two.
+  # web half runs here too. tsc -b --runExternalCode is incremental; the repeat cost is a second or two.
   if [ -d web/node_modules ]; then
     echo "› web typecheck…"
     if ! (cd web && bun run typecheck); then
-      echo "✗ vue-tsc typecheck failed — fix the above, or 'git commit --no-verify' to bypass." >&2
+      echo "✗ web typecheck failed — fix the above, or 'git commit --no-verify' to bypass." >&2
       exit 1
     fi
   fi

@@ -1,14 +1,14 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends string | number = string">
 import type { HTMLAttributes } from "vue"
-import { useVModel } from "@vueuse/core"
 import { cn } from "@ui-skin/cn"
+import { useTextFieldModel } from "../input/use-text-field-model"
 import { textareaVariants } from "./textarea-variants"
 
 // The variant names are textarea-variants.ts's table, typed here as literal unions.
 const props = defineProps<{
   class?: HTMLAttributes["class"]
-  defaultValue?: string | number
-  modelValue?: string | number
+  defaultValue?: T
+  modelValue?: T
   variant?: "default" | "mono" | null
   textSize?: "default" | "2xs" | "xs" | "ui" | null
   density?: "default" | "compact" | null
@@ -16,13 +16,10 @@ const props = defineProps<{
 }>()
 
 const emits = defineEmits<{
-  (e: "update:modelValue", payload: string | number): void
+  (e: "update:modelValue", payload: T): void
 }>()
 
-const modelValue = useVModel(props, "modelValue", emits, {
-  passive: true,
-  defaultValue: props.defaultValue,
-})
+const modelValue = useTextFieldModel(props, emits)
 </script>
 
 <template>

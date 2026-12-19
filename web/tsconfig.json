@@ -20,5 +20,8 @@
     "noEmit": true,
     "types": ["vite-plugin-pwa/client"]
   },
-  "include": ["src", "vite.config.ts", "env.d.ts"]
+  "include": ["src", "vite.config.ts", "env.d.ts"],
+  "contentMappers": [
+    { "package": "@vue/content-mapper", "extensions": [".vue"], "include": ["src/**/*"] }
+  ]
 }
