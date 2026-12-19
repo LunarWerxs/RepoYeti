@@ -12,7 +12,7 @@ import ts from "typescript-sfc";
 
 // TypeScript 7 (Go) ships no JS compiler API, so hand @vue/compiler-sfc the JS TypeScript compiler
 // for resolving imported types during `vite build`.
-registerTS(() => ts);
+registerTS(() => ts as unknown as ReturnType<Parameters<typeof registerTS>[0]>);
 
 // The daemon serves the built app from `web/dist` at its own origin, so the PWA
 // talks to /api and /oauth on the same host (no CORS). In dev, Vite proxies them
