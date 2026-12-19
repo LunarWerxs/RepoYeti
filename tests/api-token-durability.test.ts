@@ -67,7 +67,7 @@ test("revoke: a store that refuses the delete cannot bring the token back at the
   expect(await res.json()).toMatchObject({ ok: true, durable: true, keychainCleared: false });
   // Live access ended immediately…
   expect(cfg.apiToken).toBeUndefined();
-  expect((await app.request("/api/auth/token")).json()).resolves.toEqual({ ok: true, configured: false });
+  await expect((await app.request("/api/auth/token")).json()).resolves.toEqual({ ok: true, configured: false });
   // …even though the store still holds the bytes — this is the state that used to resurrect it.
   expect(await getSecret(API_TOKEN)).toBe("old-token");
 

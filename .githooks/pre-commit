@@ -1,5 +1,5 @@
 #!/bin/sh
-# RepoYeti pre-commit gate: web i18n compliance + Biome lint + tsc typecheck (no full build).
+# RepoYeti pre-commit gate: web i18n compliance + Bun lint + typecheck (no full build).
 # Enable once with:  git config core.hooksPath .githooks
 # Bypass a single commit with:  git commit --no-verify
 if [ -f web/scripts/i18n-check.mjs ] && [ -d web/node_modules ]; then
@@ -24,12 +24,12 @@ if command -v bun >/dev/null 2>&1; then
   fi
   echo "› lint…"
   if ! bun run lint; then
-    echo "✗ biome lint failed — fix the above, or 'git commit --no-verify' to bypass." >&2
+    echo "✗ bun lint failed — fix the above, or 'git commit --no-verify' to bypass." >&2
     exit 1
   fi
   echo "› typecheck…"
   if ! bun run typecheck; then
-    echo "✗ tsc typecheck failed — fix the above, or 'git commit --no-verify' to bypass." >&2
+    echo "✗ bun check failed — fix the above, or 'git commit --no-verify' to bypass." >&2
     exit 1
   fi
   # The root typecheck is tsc over the daemon and never looks at web/. A Vue template reading a

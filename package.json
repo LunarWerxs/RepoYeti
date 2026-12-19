@@ -24,7 +24,7 @@
     "developer-tools"
   ],
   "engines": {
-    "bun": ">=1.1.0"
+    "bun": ">=1.5.0"
   },
   "bin": {
     "repoyeti": "./src/index.ts"
@@ -35,7 +35,7 @@
     "start": "bun --disallow-code-generation-from-strings src/index.ts start",
     "dev": "bun run scripts/dev.ts",
     "status": "bun run src/index.ts status",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "bun test tests",
     "test:coverage": "bun test tests --coverage",
     "check:coverage": "bun run scripts/check-coverage.ts",
@@ -49,8 +49,8 @@
     "check:kit": "node ../../lunarwerx-ui/sync.mjs --check --app repoyeti",
     "//check:local": "Checks that CANNOT run on GitHub, so localci runs them on the host instead. check:kit compares this app's kit-managed copies against lunarwerx-ui, a PRIVATE sibling repo a public repo's CI can never check out. Until this existed its only enforcement was the pre-commit hook, which --no-verify skips and which silently no-ops on any machine without the sibling checkout. The .githooks/pre-push hook runs it before every push where the sibling exists.",
     "check:local": "bun run check:kit",
-    "lint": "biome lint .",
-    "format": "biome format --write .",
+    "lint": "bun lint --no-script",
+    "format": "bun fmt --no-script",
     "check": "bun run check:codes && bun run check:changelog && bun run check:boundaries && bun run check:libtypes && bun run check:bytes && bun run check:imports && bun run check:gitenv && bun run check:rmsyncretry && bun run check:spawntimeout && bun run check:testscratch && bun run check:popper && bun run check:hurl && bun run lint",
     "build": "bun run scripts/build.ts",
     "check:spawntimeout": "bun scripts/checks/spawn-test-without-timeout.mjs",
@@ -74,9 +74,7 @@
     "@lore-vcs/sdk": "^0.12.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.5",
-    "@types/bun": "1.4.4",
-    "typescript": "^7.0.2"
+    "@types/bun": "1.5.0"
   },
   "trustedDependencies": [
     "koffi"

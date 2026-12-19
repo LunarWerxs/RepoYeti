@@ -33,3 +33,33 @@ pathIgnorePatterns = ["web/**"]
 # and put it back before committing. Odin's bumper bumps under this same cooldown.
 [install]
 minimumReleaseAge = 259200
+
+[lint]
+ignorePatterns = [
+  "web/src/components/ui/**",
+  "web/src/ui-skin/**",
+  "**/*.d.ts",
+]
+
+[lint.rules]
+"typescript/no-non-null-assertion" = "off"
+"prefer-template" = "warn"
+"unicorn/no-useless-switch-case" = "warn"
+"typescript/prefer-optional-chain" = "warn"
+"no-sequences" = "warn"
+"typescript/no-explicit-any" = "warn"
+"array-callback-return" = "warn"
+"typescript/no-invalid-void-type" = "warn"
+"no-control-regex" = "warn"
+"no-cond-assign" = "warn"
+
+[fmt]
+useTabs = false
+tabWidth = 2
+singleQuote = false
+semi = true
+ignorePatterns = [
+  "web/src/components/ui/**",
+  "web/src/ui-skin/**",
+  "**/*.d.ts",
+]
