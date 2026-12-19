@@ -660,7 +660,7 @@ const TARGET_ARGS = new Set(["repo", "collaboration"]);
 
 /** Clip a service-supplied string for the agent's error and the daemon log: one line, bounded. */
 function oneLine(s: string, max = 200): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point - a reply must not forge extra daemon log lines.
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point - a reply must not forge extra daemon log lines.
   const flat = s.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 3)}...` : flat;
 }

@@ -717,7 +717,7 @@ async function guestGate(
  *  changed when share links were added — the guest path is purely additive, and with no shares
  *  minted, readGuestShare() returns null and the gate behaves exactly as it always has. */
 export function authMiddleware(cfg: RepoYetiConfig) {
-  // biome-ignore lint/suspicious/noConfusingVoidType: `void` is load-bearing — the pass-through branches `return next()` (Promise<void>); narrowing to `undefined` breaks that.
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `void` is load-bearing — the pass-through branches `return next()` (Promise<void>); narrowing to `undefined` breaks that.
   return async (c: Context, next: () => Promise<void>): Promise<Response | void> => {
     // WHY: with no OIDC client there is no owner to sign in, so a non-loopback peer would be
     // remote (skipping the loopback guard) AND unauthenticated - a fully open /api/*. Nothing but

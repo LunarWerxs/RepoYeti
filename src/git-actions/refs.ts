@@ -151,7 +151,7 @@ const PROTECTED_BRANCHES = new Set(["main", "master", "develop", "trunk"]);
  */
 export function isValidBranchName(name: string): boolean {
   if (!name || name.length > 255) return false;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: git ref rules forbid control chars (\x00-\x1f, \x7f) in branch names — rejecting them here is intentional validation.
+  // eslint-disable-next-line no-control-regex -- git ref rules forbid control chars (\x00-\x1f, \x7f) in branch names — rejecting them here is intentional validation.
   if (/[\s~^:?*[\\\x00-\x1f\x7f]/.test(name)) return false;
   if (name.includes("..") || name.includes("@{")) return false;
   if (name.startsWith("/") || name.endsWith("/") || name.includes("//")) return false;

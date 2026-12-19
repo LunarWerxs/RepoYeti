@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { $ } from "bun";
 import pkg from "../package.json";
@@ -15,25 +15,6 @@ const DIST = join(ROOT, "dist");
 const TMP = join(ROOT, "tmp", "release-build");
 const isWin = process.platform === "win32";
 const outBin = join(DIST, isWin ? "repoyeti.exe" : "repoyeti");
-
-function setWindowsGuiSubsystem(path: string): void {
-  const image = readFileSync(path);
-  if (image.length < 256 || image[0] !== 0x4d || image[1] !== 0x5a) {
-    throw new Error("compiled Windows executable has no valid MZ header");
-  }
-  const pe = image.readInt32LE(0x3c);
-  if (pe < 0 || pe + 94 >= image.length || image.readUInt32LE(pe) !== 0x0000_4550) {
-    throw new Error("compiled Windows executable has no valid PE header");
-  }
-  // Bun 1.3.14 leaves the PE as a console-subsystem image even with --windows-hide-console.
-  // Stamping the loader-level GUI subsystem prevents a console from being created on double-click.
-  image.writeUInt16LE(2, pe + 92);
-  image.writeUInt32LE(0, pe + 88);
-  writeFileSync(path, image);
-  if (readFileSync(path).readUInt16LE(pe + 92) !== 2) {
-    throw new Error("failed to stamp Windows GUI subsystem");
-  }
-}
 
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
@@ -125,14 +106,13 @@ try {
   // the already-supported `lore` CLI fallback when installed; it no longer ships Koffi's source,
   // docs, and native binaries for every operating system beside a 99 MB executable.
   if (isWin) {
-    await $`bun build --compile --aot --format=esm --compile-exec-argv=--disallow-code-generation-from-strings --minify --external @lore-vcs/sdk --external koffi --windows-hide-console --windows-icon=${join(ROOT, "misc", "RepoYeti.ico")} --windows-title=RepoYeti --windows-publisher=LunarWerx --windows-version=${`${pkg.version}.0`} --windows-description=${"System-wide remote Git manager"} ${releaseEntry} --outfile ${outBin}`;
+    await $`bun build --compile --aot --trim --format=esm --compile-exec-argv=--disallow-code-generation-from-strings --minify --external @lore-vcs/sdk --external koffi --windows-hide-console --windows-icon=${join(ROOT, "misc", "RepoYeti.ico")} --windows-title=RepoYeti --windows-publisher=LunarWerx --windows-version=${`${pkg.version}.0`} --windows-description=${"System-wide remote Git manager"} ${releaseEntry} --outfile ${outBin}`;
   } else {
-    await $`bun build --compile --aot --format=esm --compile-exec-argv=--disallow-code-generation-from-strings --minify --external @lore-vcs/sdk --external koffi ${releaseEntry} --outfile ${outBin}`;
+    await $`bun build --compile --aot --trim --format=esm --compile-exec-argv=--disallow-code-generation-from-strings --minify --external @lore-vcs/sdk --external koffi ${releaseEntry} --outfile ${outBin}`;
   }
 } finally {
   rmSync(TMP, { recursive: true, force: true });
 }
-if (isWin) setWindowsGuiSubsystem(outBin);
 
 console.log(`\n✓ Built ${outBin}`);
 console.log(`  Run it:  ${isWin ? "dist\\repoyeti.exe" : "./dist/repoyeti"}`);
