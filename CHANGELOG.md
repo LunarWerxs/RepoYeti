@@ -6,9 +6,22 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+**TL;DR** RepoYeti's background daemon and relay are now rewritten in Rust — much smaller download, far less memory, faster startup, and the same dashboard, API, MCP tools, and local data.
+
+* **Smaller and faster:** single self-contained Rust executable is about 6.6× smaller on disk (8.5× smaller download), uses about 7× less idle memory, and starts about 5× faster.
+* **Everything stays compatible:** the Vue dashboard, web API, all 21 MCP tools, and your existing `~/.repoyeti/` database and settings work unchanged.
+* **Rust Cloudflare relay:** the relay worker now runs compiled Rust on WebAssembly with the same routes and signature pinning.
+* **Source and license update:** RepoYeti's source code is now private, and versions after 1.4.2 ship under the RepoYeti Software License Agreement (personal and qualified non-profit use stays free).
+
+**Everything in 1.5.0**
+
 ### Changed
 
-- RepoYeti's source code is now private, and versions after 1.4.2 come under the RepoYeti Software License Agreement. Personal and qualified non-profit use stays free with every feature, and the price for commercial use has not changed. Downloads, updates, guides and the issue tracker stay where they were.
+- **The background daemon, CLI, MCP server, updater, and tray bootstrap are now written in Rust.** The existing Vue dashboard is embedded directly inside the single executable, so installs and updates keep working the same way without needing a separate runtime. Measured side by side on Linux with three repos loaded: binary size dropped from 89.7 MB to 13.6 MB, download archive from 42.4 MB to 5.0 MB, idle RSS from 64.1 MB to 8.9 MB, and median cold startup from 31.3 ms to 5.9 ms.
+- **The Cloudflare relay worker is now written in Rust (WebAssembly).** It keeps the same public routes, Ed25519 signature checks, TOFU key pinning, timestamp skew limit, and KV storage format.
+- **RepoYeti's source code is now private, and versions after 1.4.2 come under the RepoYeti Software License Agreement.** Personal and qualified non-profit use stays free with every feature, and the price for commercial use has not changed. Downloads, updates, guides, and the issue tracker stay where they were.
 
 ## [1.4.2] - 2026-12-22
 
@@ -2486,6 +2499,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.5.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.3.0...v1.4.0
