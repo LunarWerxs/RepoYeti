@@ -1,0 +1,87 @@
+# RepoYeti Software License Agreement (Proprietary — All Rights Reserved)
+
+**Required Notice:** Copyright © 2026 LunarWerx LLC. All Rights Reserved.
+
+---
+
+## Plain-English Summary (Non-Binding)
+
+This summary is for convenience only; the **Binding Terms** below govern your use of RepoYeti.
+
+- **Free for personal and qualified non-profit use:** Individuals using RepoYeti for personal, non-commercial purposes on their own devices, and qualified non-profit organizations (registered charities, schools/educational institutions, and non-profit public research organizations), may use RepoYeti free of charge.
+- **Commercial, business, and government use requires a paid license:** Any use by or on behalf of a for-profit business, freelancer/contractor doing paid work, commercial organization, or government office/agency requires a paid commercial license per installation:
+  - **Yearly:** US$29/year per installation: <https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a>
+  - **Monthly:** US$3/month per installation: <https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0>
+  - Manage or cancel a subscription at any time at <https://checkout.connections.icu/manage>.
+  - Phones and browsers that only open the dashboard are not counted as installations.
+- **No redistribution or modification:** You may not copy (except normal installation/backup), redistribute, resell, host as a service, modify, reverse engineer, or bypass license checks in RepoYeti.
+- **Earlier releases:** Versions through 0.21.5 were published under the MIT License, and versions 1.0.0 through 1.4.2 under the PolyForm Noncommercial License 1.0.0. Those terms remain in effect for those earlier copies and are preserved in [LICENSES](LICENSES).
+
+---
+
+## Binding Terms
+
+This RepoYeti Software License Agreement ("**Agreement**") is a legal contract between **LunarWerx LLC**, a Missouri limited liability company trading as LunarWerx Studios ("**LunarWerx**", "**we**", "**us**"), and the individual or legal entity installing or using the Software ("**you**"). By downloading, installing, copying, or using RepoYeti, you agree to be bound by this Agreement. If you do not agree, do not install or use the Software.
+
+### 1. Definitions
+
+- **"Software"** means the RepoYeti software application (versions released after 1.4.2, including all binaries, installers, source files where visible, resources, documentation, and updates provided by LunarWerx), excluding Third-Party Components.
+- **"Commercial Use"** means any use of the Software: (a) by or for the benefit of a for-profit business, corporation, partnership, sole proprietorship, or commercial enterprise; (b) by a freelancer, contractor, or consultant in connection with paid work or revenue-generating services; or (c) by any government body, agency, department, or public authority.
+- **"Qualified Non-Profit Organization"** means a bona fide registered charitable organization, accredited school or educational institution, or non-profit public research organization, acting solely for its non-commercial charitable, educational, or public research mission.
+- **"Installation"** means a single copy of the Software installed or executed on one physical or virtual machine. Phones, tablets, and browsers that only open the dashboard of an Installation are not separate Installations.
+
+### 2. Grant of License
+
+Subject to your strict compliance with this Agreement, LunarWerx grants you a limited, non-exclusive, non-transferable, non-sublicensable, revocable license to install and run the Software solely as follows:
+
+- **2.1 Personal & Qualified Non-Profit Free Tier.** If you are an individual using the Software strictly for personal, non-commercial home or hobby purposes, or if you are a Qualified Non-Profit Organization using the Software solely for your non-commercial mission, you may install and use the Software free of charge.
+- **2.2 Paid Commercial License.** Commercial Use requires a valid, active paid Commercial License (US$29 per year or US$3 per month per Installation). While your subscription remains active and unrevoked, LunarWerx grants you the right to use the Software for Commercial Use on the number of active Installations covered by it. Subscriptions renew automatically until cancelled at <https://checkout.connections.icu/manage>.
+- **2.3 Prior Releases.** Releases through 0.21.5 were published under the MIT License, and releases 1.0.0 through 1.4.2 under the PolyForm Noncommercial License 1.0.0. This Agreement does not retract permissions already granted for copies of those releases.
+
+### 3. Restrictions
+
+Except as expressly permitted by this Agreement or by non-waivable applicable law, you shall not, and shall not permit any third party to:
+
+1. Copy, reproduce, distribute, publish, sell, resell, rent, lease, lend, sublicense, or otherwise transfer the Software or any license key to any third party;
+2. Host, operate, or provide the Software as a commercial SaaS, service bureau, hosted API, or remote multi-tenant service for third parties;
+3. Modify, adapt, translate, or create derivative works based on the Software;
+4. Reverse engineer, decompile, disassemble, or otherwise attempt to derive the source code, underlying algorithms, or licensing mechanisms of the Software;
+5. Circumvent, disable, tamper with, or bypass any license check, trial timer, cryptographic signature check, or usage restriction in the Software; or
+6. Remove, alter, or obscure any copyright, trademark, Required Notice, or proprietary rights notice in or on the Software.
+
+### 4. Updates & Version Retirement
+
+LunarWerx may, at its sole discretion, release updates, patches, or new versions of the Software, or discontinue support or update feeds for older versions. Any update provided to you is governed by this Agreement unless accompanied by separate terms. LunarWerx reserves the right to retire legacy versions or remote endpoints at any time without obligation to maintain compatibility.
+
+### 5. Ownership (All Rights Reserved)
+
+The Software is licensed, not sold. LunarWerx LLC retains all right, title, and interest in and to the Software, including all copyrights, patents, trade secrets, trademarks, and other intellectual property rights worldwide. All rights not expressly granted to you in this Agreement are reserved by LunarWerx LLC.
+
+### 6. Third-Party Components
+
+The Software incorporates or links against third-party open-source libraries and optional runtime components governed by their respective third-party licenses, as disclosed in the accompanying third-party notices ([LICENSING.md](LICENSING.md)). Nothing in this Agreement limits your rights under, or grants you rights that supersede, the license terms of any applicable third-party open-source component. Third-party AI providers, git hosts, and tunnel services you connect with your own keys are governed by their respective providers' terms.
+
+### 7. Termination
+
+This Agreement is effective until terminated. Your rights under this Agreement terminate automatically without notice if you fail to comply with any term of this Agreement, if your commercial subscription expires or is cancelled/refunded, or if your license is revoked for breach or payment reversal. Upon termination, you must immediately cease all use of the Software and destroy or uninstall all copies in your possession or control. Sections 1, 3, 5, 6, 8, 9, 10, and 11 survive termination.
+
+### 8. Disclaimer of Warranty
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED **"AS IS"** AND **"AS AVAILABLE"**, WITH ALL FAULTS AND WITHOUT WARRANTY OF ANY KIND. LUNARWERX LLC DISCLAIMS ALL WARRANTIES, EXPRESS, IMPLIED, OR STATUTORY, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, ACCURACY, QUIET ENJOYMENT, AND NON-INFRINGEMENT.
+
+### 9. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL LUNARWERX LLC OR ITS AFFILIATES, OFFICERS, EMPLOYEES, OR LICENSORS BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, REVENUE, DATA, OR USE, ARISING OUT OF OR RELATED TO THIS AGREEMENT OR THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. IN NO EVENT SHALL LUNARWERX LLC'S TOTAL AGGREGATE LIABILITY ARISING OUT OF OR RELATED TO THIS AGREEMENT EXCEED THE AMOUNT YOU ACTUALLY PAID TO LUNARWERX LLC FOR THE SOFTWARE IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM (OR US$10.00 IF YOU OBTAINED THE SOFTWARE FREE OF CHARGE).
+
+### 10. Governing Law
+
+This Agreement is governed by and construed in accordance with the laws of the **State of Missouri, United States of America**, without regard to its conflict-of-laws principles. Any dispute arising out of or relating to this Agreement or the Software shall be brought exclusively in the state or federal courts located in the State of Missouri, and you consent to the personal jurisdiction and venue of those courts.
+
+### 11. Contact & Commercial Licensing
+
+- **Licensor:** LunarWerx LLC (trading as LunarWerx Studios) — <https://lunarwerx.com>
+- **Commercial Checkout (Yearly, US$29/yr):** <https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a>
+- **Commercial Checkout (Monthly, US$3/mo):** <https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0>
+- **Manage / Cancel Subscription:** <https://checkout.connections.icu/manage>
+- **Licensing, Refunds & Inquiries:** <lunawerx@gmail.com>
+- **Public Issue Tracker:** <https://github.com/LunarWerxs/RepoYeti/issues>

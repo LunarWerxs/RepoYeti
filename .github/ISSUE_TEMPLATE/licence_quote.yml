@@ -1,0 +1,53 @@
+name: Commercial licence request
+description: Using RepoYeti commercially, or building it into a paid product or service.
+title: "Commercial licence request: "
+labels: ["licensing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        RepoYeti is free for personal and qualified non-profit use.
+        Commercial use is **US$29 a year** ([buy](https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a)) or **US$3 a month** ([buy](https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0)) per installation ([terms](https://repoyeti.com/pricing.md)).
+        This form is for everything else, such as building RepoYeti into a paid product or service, or needing a licence that differs from the published terms.
+
+        Only what you type here becomes public; if you would rather not post a company name, say
+        so and we will move the conversation to email.
+  - type: textarea
+    id: use
+    attributes:
+      label: How would you use RepoYeti?
+      description: Commercial setting, number of people, and whether it runs on your own machines or on machines you provide to others.
+    validations:
+      required: true
+  - type: input
+    id: installations
+    attributes:
+      label: How many installations?
+      description: The licence is priced per installation.
+    validations:
+      required: true
+  - type: dropdown
+    id: payment
+    attributes:
+      label: Payment method
+      options:
+        - Card
+        - Purchase order / invoice
+        - Bank transfer
+        - Not sure yet
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else?
+      description: Timeline, support needs, or questions about the terms.
+    validations:
+      required: false
+  - type: input
+    id: contact
+    attributes:
+      label: Where should we reply?
+      description: An email address or a Discord handle.
+    validations:
+      required: true
