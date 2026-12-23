@@ -6,6 +6,22 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-23
+
+**TL;DR** RepoYeti now cleans up dead and broken repos automatically, skips linked worktrees and scratch folders when scanning, and updates the dashboard live over SSE.
+
+* **Automatic dead-repo cleanup:** folders whose `.git` is gone, broken `.git` pointers, and `.testtmp` entries are dropped automatically on startup, every 10 minutes, and on **Clean up missing**.
+* **Smarter scanning:** skips linked git worktrees, `_wt*` / `.worktrees` / `.testtmp` folders, uses a breadth-first scan with a time budget, and automatically discovers repos under configured scan roots on startup.
+* **Live UI updates:** SSE events now carry their proper event names, so removals, scans, and live status refreshes appear immediately without reloading.
+
+**Everything in 1.5.1**
+
+### Fixed
+
+- **Dead and non-git repos no longer linger with error icons.** Startup, the 10-minute background tick, and **Clean up missing** now validate every indexed repo against disk (requiring a real `.git/HEAD`, valid `gitdir:` target, or `.lore`) and drop broken, missing, or `.testtmp` entries automatically.
+- **Scans no longer pull in linked git worktrees or scratch folders.** Auto-discovery now skips linked worktrees (`.git` files pointing into `worktrees/`), `_wt*` folders, `.worktrees`, and `.testtmp`, while manual registration still allows pinning a worktree explicitly.
+- **Live dashboard updates and root management now work end-to-end.** SSE broadcasts now emit named events (`hello`, `repo_added`, `repo_removed`, `repo_state_changed`, `scan_*`), boot refreshes live git status and discovers configured scan roots, and `POST /api/scan` plus add/remove roots work with both folder and whole-machine scopes.
+
 ## [1.5.0] - 2026-12-23
 
 **TL;DR** RepoYeti's background daemon and relay are now rewritten in Rust — much smaller download, far less memory, faster startup, and the same dashboard, API, MCP tools, and local data.
@@ -2499,6 +2515,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.5.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.0...v1.4.1
