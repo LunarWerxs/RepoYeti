@@ -6,6 +6,33 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
+**TL;DR** Faster dashboard and boot times, portable mode, mobile web polish, 37 MCP tools, smart repo disambiguation with optional icons/colors, and expanded Linux ARM64, macOS Intel, and Windows portable downloads.
+
+* **More platforms & portable mode:** adds Linux ARM64, macOS Intel (x64), and a self-contained Windows portable zip (`--portable`, `REPOYETI_PORTABLE=1`, or a `repoyeti.portable` / `repoyeti-data` marker beside the executable).
+* **Full AI / MCP control:** expands the MCP surface to 37 tools with non-destructive custom icon management and full Connections sync, analytics, and ChatGPT integration.
+* **Faster & cleaner UI:** precomputed search text, lazy-loaded modals, immutable asset caching, direct `.git/config` origin reads, compact expanded repo cards, pinch-to-zoom mobile polish, and optional tinted avatars/status accents.
+
+**Everything in 1.6.0**
+
+### Added
+
+- **Smart disambiguation and optional project icons.** Generic `app`/`site` repos now show their parent folder qualifier and sort cleanly; project favicons/avatars are detected automatically, with tinted fallback colors and status accents made opt-in in Settings.
+- **Full 37-tool MCP/API control and Connections integration.** Added non-destructive custom icon tools, workspace auditing, and full Connections sync, analytics, and ChatGPT support.
+- **Portable mode and expanded release targets.** Run RepoYeti from any folder or USB drive with `--portable`, `REPOYETI_PORTABLE=1`, `repoyeti.portable`, or `repoyeti-data/` beside the executable. Releases now ship Linux x64/ARM64, macOS Apple silicon/Intel, and Windows x64 (`.exe`, updater `.zip`, `-with-tray.zip`, and `-portable.zip`).
+
+### Changed
+
+- **Dashboard and boot performance.** Precomputed lowercase search text, reused a single collator and display map during sorting, lazy-loaded heavy modals/bars, made icon resolution non-blocking with boot pre-warming, added `Cache-Control` headers (`no-cache` shell, `immutable` `/assets/*` and `/fonts/*`), and read `.git/config` directly when there is no `[include]`.
+- **Mobile web polish.** Removed `maximum-scale=1` for pinch-to-zoom, allowed `any` PWA orientation, and made status filter chips horizontally scrollable with taller touch targets.
+- **Compact expanded repo cards and History polish.** Cleaned up History panel hierarchy, toolbar alignment, KPI styling, and moved History controls for tighter layout.
+
+### Fixed
+
+- **History timestamps, activity, and worktree hash parity.** Fixed History `NaNd ago` timestamps, commit activity/detail stats, collapsing behavior, and shared one worktree state hash helper across status and incoming reads.
+- **API/VCS parity and Rust Doctor hardening.** Eliminated all clippy warnings, removed production `.unwrap()`/`.expect()` panics, eliminated blocking calls in async handlers, split HTTP routes cleanly, and raised Rust Doctor score from 65 to 87.
+
 ## [1.5.1] - 2026-12-23
 
 **TL;DR** RepoYeti now cleans up dead and broken repos automatically, skips linked worktrees and scratch folders when scanning, and updates the dashboard live over SSE.
@@ -2515,6 +2542,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.6.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.1...v1.4.2

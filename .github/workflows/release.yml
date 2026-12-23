@@ -152,8 +152,12 @@ jobs:
         include:
           - os: ubuntu-latest
             asset: repoyeti-linux-x64.tar.gz
+          - os: ubuntu-24.04-arm
+            asset: repoyeti-linux-arm64.tar.gz
           - os: macos-latest
             asset: repoyeti-macos-arm64.tar.gz
+          - os: macos-15-intel
+            asset: repoyeti-macos-x64.tar.gz
           - os: windows-latest
             asset: repoyeti-windows-x64.zip
     steps:
@@ -301,6 +305,14 @@ jobs:
             }
           }
           Compress-Archive -Path "tmp/$tray" -DestinationPath "out/$tray.zip"
+          $portable = "repoyeti-windows-x64-portable"
+          New-Item -ItemType Directory -Path "tmp/$portable/repoyeti-data" -Force | Out-Null
+          Copy-Item -LiteralPath "dist/repoyeti.exe" -Destination "tmp/$portable/"
+          New-Item -ItemType File -Path "tmp/$portable/repoyeti.portable" -Force | Out-Null
+          if (-not (Test-Path -LiteralPath "tmp/$portable/repoyeti.exe" -PathType Leaf) -or -not (Test-Path -LiteralPath "tmp/$portable/repoyeti.portable" -PathType Leaf)) {
+            throw "portable bundle missing repoyeti.exe or repoyeti.portable"
+          }
+          Compress-Archive -Path "tmp/$portable" -DestinationPath "out/$portable.zip"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ matrix.asset }}

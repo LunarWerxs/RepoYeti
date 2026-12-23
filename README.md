@@ -39,7 +39,7 @@ A self-hosted git client for your phone. See and run every repo on your computer
 
 ## Install
 
-1. **[Download your platform](https://github.com/LunarWerxs/RepoYeti/releases)** - `repoyeti-windows-x64.exe`, `repoyeti-linux-x64.tar.gz` or `repoyeti-macos-arm64.tar.gz`.
+1. **[Download your platform](https://github.com/LunarWerxs/RepoYeti/releases)** - Windows x64 (`repoyeti-windows-x64.exe`, `.zip`, `-with-tray.zip`, or `-portable.zip`), Linux x64/ARM64 (`repoyeti-linux-x64.tar.gz`, `repoyeti-linux-arm64.tar.gz`), or macOS Apple silicon/Intel (`repoyeti-macos-arm64.tar.gz`, `repoyeti-macos-x64.tar.gz`).
 2. Run it. The dashboard is compiled into the binary, so there is no `web` or `node_modules` folder to keep beside it.
 
 ```sh
