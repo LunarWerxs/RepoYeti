@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -161,10 +161,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             asset: repoyeti-linux-x64.tar.gz
+            target: x86_64-unknown-linux-gnu.2.17
           - os: ubuntu-24.04-arm
             asset: repoyeti-linux-arm64.tar.gz
+            target: aarch64-unknown-linux-gnu.2.17
           - os: macos-latest
             asset: repoyeti-macos-arm64.tar.gz
           - os: macos-15-intel
@@ -184,7 +186,20 @@ jobs:
           bun-version: "1.5.0"
       - run: bun install
       - run: bun install --cwd web --frozen-lockfile
+      # Linux programs are built for glibc 2.17, so they start on old systems as well as on new ones.
+      - if: matrix.target
+        run: |
+          python3 -m venv "$HOME/.zig"
+          "$HOME/.zig/bin/pip" install -q ziglang==0.17.1 cargo-zigbuild==0.25.1
+          echo "$HOME/.zig/bin" >> "$GITHUB_PATH"
       - run: bun run build
+        env:
+          RY_TARGET: ${{ matrix.target }}
+      - if: matrix.target
+        run: |
+          newest="$(objdump -T dist/repoyeti | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
+          echo "newest glibc symbol: $newest"
+          test "$(printf '%s\n' GLIBC_2.17 "$newest" | sort -V | tail -1)" = GLIBC_2.17
       # Windows code signing, BEFORE any packaging, so all three Windows assets carry the identical
       # signed binary and the single-file archive assertions below still hold.
       #

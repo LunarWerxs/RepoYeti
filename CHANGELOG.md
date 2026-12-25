@@ -39,6 +39,10 @@ All notable changes to RepoYeti are documented here. The format is based on
 - **Auto-commit and "Keep in sync" run** on their schedule, stop at conflicts and unfinished merges, and list what they did and what they skipped.
 - **Updates install themselves** when you allow it. A download that does not match its checksum is refused, and a failed install puts the old version back.
 - **Starting RepoYeti a second time opens the one already running.** Restart keeps its port and options, Quit and Shut down stay stopped, and `add-root` and `token` on the command line take effect at once.
+- Status badges, small grey text and the footer are readable in the light theme.
+- Screen readers name every settings switch.
+- **Windows tray:** crash recovery never ends another program that took the same process number.
+- **Linux downloads start on older systems** again, back to CentOS 7, on x64 and ARM64. The 1.6 ones needed the newest Linux.
 - **Remote access waits for sign-in.** A tunnel opens only after sign-in is set up and the install has an owner.
 - **The tunnel comes back** when it drops and after a restart, and links and sign-in through `app.repoyeti.com` work with it.
 - **Live collaboration works** between two computers: each sees the other's changes, a file with secrets is named but never sent, and turning the link off ends it.
