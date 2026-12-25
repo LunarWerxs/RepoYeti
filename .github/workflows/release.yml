@@ -103,7 +103,8 @@ jobs:
       # The requests the dashboard sends, against the daemon as built.
       - if: runner.os == 'Linux'
         run: |
-          npm install -g @orangeopensource/hurl@8.1.0
+          npm install -g --prefix "$HOME/.hurl" @orangeopensource/hurl@8.1.0
+          export PATH="$HOME/.hurl/bin:$PATH"
           cargo build --manifest-path rust/Cargo.toml --bin repoyeti
           bun run conformance --daemon rust/target/debug/repoyeti
 
