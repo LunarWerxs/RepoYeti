@@ -49,8 +49,7 @@ jobs:
     name: preflight (${{ matrix.os }})
     # The SAME three OSes the build matrix ships, because a release that tests on one of them is a
     # release that tests the wrong one: this is a Windows-first app, and the Windows-only code
-    # (the PE GUI-subsystem stamp in scripts/build.ts, detached spawn, the instance pointer, tray
-    # host, path handling) plus every `test.skipIf(!isWin)` case never executed in the release path
+    # (console detachment, detached spawn, the instance pointer, tray host, path handling) never executed in the release path
     # at all. The build matrix compiles all three but runs no tests. Public repo, so hosted runners
     # are free; the only cost is the windows leg's wall-clock, paid once per release.
     strategy:
@@ -82,6 +81,11 @@ jobs:
             exit 1
           fi
           echo "tag ${RELEASE_TAG} matches package.json ${packaged}"
+          reported="$(cargo run -q --manifest-path rust/Cargo.toml --bin repoyeti -- --version)"
+          if [ "$tagged" != "$reported" ]; then
+            echo "::error::tag ${RELEASE_TAG} does not match the program's version ${reported}"
+            exit 1
+          fi
       - if: runner.os == 'Linux'
         run: bun run --cwd web typecheck
       - run: bun run check
@@ -96,6 +100,12 @@ jobs:
       - run: cargo test --manifest-path relay/Cargo.toml
       - if: runner.os == 'Linux'
         run: bun run --cwd web test --coverage
+      # The requests the dashboard sends, against the daemon as built.
+      - if: runner.os == 'Linux'
+        run: |
+          npm install -g @orangeopensource/hurl@8.1.0
+          cargo build --manifest-path rust/Cargo.toml --bin repoyeti
+          bun run conformance --daemon rust/target/debug/repoyeti
 
   # The browser gate, same job as CI's (see .github/workflows/ci.yml for what it covers and why).
   # It is here as well as there because tagging is the moment nobody is watching: the three things
@@ -222,15 +232,13 @@ jobs:
           certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
           # An explicit list, not a folder sweep: dist/ must stay exactly one file (asserted below),
           # and misc/ holds plenty that must not be touched. The tray scripts are signed as well -
-          # a signed launcher inside a bundle of unsigned .ps1 files still meets an execution-policy
+          # a signed launcher beside unsigned .ps1 files still meets an execution-policy
           # prompt, which reads to a user exactly like the warning signing was meant to remove.
           files: |
             ${{ github.workspace }}\dist\repoyeti.exe
             ${{ github.workspace }}\misc\RepoYeti-Tray.exe
             ${{ github.workspace }}\misc\Create-Shortcut.ps1
             ${{ github.workspace }}\misc\New-TrayShortcut.ps1
-            ${{ github.workspace }}\misc\Tray-Host.ps1
-            ${{ github.workspace }}\misc\RepoYeti-Tray.ps1
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
@@ -293,8 +301,7 @@ jobs:
           Copy-Item -LiteralPath "dist/repoyeti.exe" -Destination "tmp/$tray/"
           $trayFiles = @(
             "RepoYeti-Tray.exe", "RepoYeti-Tray.json", "RepoYeti.ico",
-            "Create-Shortcut.ps1", "New-TrayShortcut.ps1",
-            "Tray-Host.ps1", "RepoYeti-Tray.ps1", "Tray-Launch.vbs"
+            "Create-Shortcut.ps1", "New-TrayShortcut.ps1"
           )
           foreach ($f in $trayFiles) { Copy-Item -LiteralPath "misc/$f" -Destination "tmp/$tray/misc/" }
           # The toolkit is the entire point of this asset, and a bundle missing it still looks fine,

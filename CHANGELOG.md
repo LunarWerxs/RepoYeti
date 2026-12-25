@@ -6,6 +6,67 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-25
+
+**TL;DR** Brings back everything the 1.5 rewrite had lost, from undo and AI commits to automatic updates and live collaboration, keeps what 1.4 had saved, and tidies the dashboard on phones and desktops.
+
+* **Coming from 1.4:** your projects, pins, identities, settings, keys and share links are kept. RepoYeti 1.4 can update itself to this version.
+* **Coming from 1.5 or 1.6:** those versions cannot update themselves. Download this one once, and later updates install from the app again.
+
+**Everything in 1.7.0**
+
+### Changed
+
+- **Dashboard tidy-up.** One sort picker instead of two: it stays in the filter row, now with **Reset to A–Z**, and the ⋮ menu is grouped into repositories, the app, and shutdown. Repo cards lost the empty strip left of every name, and Fetch, Pull, Push, Stash and History are one matching row.
+- **Phone layout.** Buttons and menu rows are bigger under a finger. The status chips scroll without a scrollbar while the sort picker stays in place, and the command palette moved from the header into the ⋮ menu. Commit and git buttons fill the width of the card, file names get more room, History's five totals sit on two rows with their labels whole, and the multi-select bar takes two tidy lines.
+- **Dialogs open out of the button you clicked** and go back into it. The highlight glides between tabs, picking a filter fades the list in, and Fetch, Pull and Push show a short tick when they finish.
+- **Panels and bars move into place** instead of appearing. The multi-select bar rises from the bottom edge while the ticks and buttons on each row change places, and the new-branch form, the file browser and History's person filter open to their height. Minimal, or your system's reduced motion, keeps them still.
+- **Animations setting** in Settings, General: Normal, Faster or Minimal. Minimal keeps everything still.
+- **Fetch All is several times faster** with many projects, and so is the background sync check: up to eight projects are fetched at once instead of one after another.
+- Closed cards say when the project last moved ("2h ago"), and the filter marks the letters it matched.
+
+### Fixed
+
+- **Settings and secrets survive a damaged file or a locked keychain.** Settings that cannot be read are kept as they are, never replaced with defaults. AI keys, the API token and the sign-in are kept in the system keychain on every system, and the ones 1.4 stored are found and moved.
+- **The identity and GitHub account you assign to a project are used** for its commits, fetches, pulls and pushes, and a commit that would break an identity rule is refused.
+- **A project whose folder is missing stays on the list** with its pin, notes, identity and share links, and says that its folder was not found. It used to disappear when a drive was unplugged. A project you remove stays removed, and comes back as it was when you add it again.
+- **Share links give only what they say.** A guest sees only the shared projects and only the events about them, and a revoked or expired link stops working at once.
+- Signing in, signing out and "log out everywhere" work, and a new install can be claimed only from the computer it runs on.
+- An action on a project never overlaps another one on it, and its card updates when the action ends.
+- **Sign-in checks the identity it is given** again: who signed it, for which app, and until when.
+- **Undo and redo do what they say.** They take back commits, pulls, branch switches and moves, show the step first, and refuse when something else happened in between or the commit was already pushed.
+- **AI features work again.** Smart Commit, commit messages and conflict help use the files you ticked, any provider you set up, and a second key when the first one is refused. A large change is summed up instead of cut off, and a key that stopped working is reported.
+- **Auto-commit and "Keep in sync" run** on their schedule, stop at conflicts and unfinished merges, and list what they did and what they skipped.
+- **Updates install themselves** when you allow it. A download that does not match its checksum is refused, and a failed install puts the old version back.
+- **Starting RepoYeti a second time opens the one already running.** Restart keeps its port and options, Quit and Shut down stay stopped, and `add-root` and `token` on the command line take effect at once.
+- **Remote access waits for sign-in.** A tunnel opens only after sign-in is set up and the install has an owner.
+- **The tunnel comes back** when it drops and after a restart, and links and sign-in through `app.repoyeti.com` work with it.
+- **Live collaboration works** between two computers: each sees the other's changes, a file with secrets is named but never sent, and turning the link off ends it.
+- **AI agents get the full set of tools** with the limits and approvals you set, and a long message in any language no longer stops RepoYeti.
+- **Share links keep a record** of what a guest changed or was refused, and a guest can no longer rewrite the last commit.
+- Selected files that were deleted or renamed can be committed, Discard handles new and staged files, and Stash takes new files along.
+- Pushing a new branch works the first time, and Pull shows what is coming and whether it would clash.
+- "Open with" lists the editors on your computer and opens them.
+- Saving a file keeps its encoding and refuses to replace a newer version. Moving a file never replaces another one.
+- Settings you change are kept, and settings sync carries them to your other computers.
+- Lore projects (`REPOYETI_LORE=1`) and Cloudflare Artifacts sign-in work again.
+- Projects show as changed when you edit them outside RepoYeti, and the project list, history and file search have their limits and sorting back.
+- Screen readers name the controls that had no name, and dialogs, the log and the command palette can be used from the keyboard.
+- File names with accents open in conflicts, search and history.
+- Git's own reason is shown when an action fails.
+- **Commit & Sync publishes a new branch** instead of stopping because it has nothing to pull yet, and projects whose only remote is not called `origin` are fetched and synced.
+- **Regenerating a share link** also ends the visits that began with the old one.
+- An agent that rescans your folders no longer removes projects on a drive that is not connected.
+- The change view shows its plus, minus and arrow signs in every file. They were empty boxes until a JSON file had been opened.
+- Searching file names with ignored files included answers in projects with a very large `node_modules`. It used to spin for ten seconds and find nothing. Any other git answer over 8 MB no longer stalls until its time limit either.
+- "Needs attention" knows when each project was last fetched. It treated every project as never fetched.
+- Closing **Add Repository** on a phone no longer pushes the header off the side of the screen.
+- Opening Settings on a mid-size window no longer covers the Add button, the sort picker and the card chevrons.
+- On a phone, the Settings tabs stay put when you switch between them.
+- "1 files changed" now reads "1 file changed".
+- In the light theme, changed-file names, folder names and status letters are dark enough to read.
+- New, untracked files show the green **N** with its tooltip again, instead of an unexplained grey **U**.
+
 ## [1.6.0] - 2026-12-23
 
 **TL;DR** Faster dashboard and boot times, portable mode, mobile web polish, 37 MCP tools, smart repo disambiguation with optional icons/colors, and expanded Linux ARM64, macOS Intel, and Windows portable downloads.
@@ -2542,6 +2603,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.7.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.4.2...v1.5.0

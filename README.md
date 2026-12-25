@@ -47,7 +47,7 @@ repoyeti add-root ~/code   # point it at where your repos live
 repoyeti start             # daemon on 127.0.0.1:7171
 ```
 
-To reach it from your phone, which opens a Cloudflare tunnel and prints a QR code:
+To reach it from your phone, sign in once in the dashboard, then open a Cloudflare tunnel (the address is printed; the dashboard shows its QR code):
 
 ```sh
 repoyeti start --tunnel
@@ -82,7 +82,7 @@ RepoYeti checks for a new version and tells you. Turn on automatic updates in Se
 | 🔐 **Per-repo accounts** | Multiple GitHub accounts, pinned per repository, so a push from the work repo uses the work credential and never silently uses the other one |
 | ☁️ **Cloudflare Artifacts** | Repos whose remote is on [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/) push, pull and fetch with no token in the remote URL. Save one Cloudflare API token in Settings; each operation gets its own short-lived token for that one repo, read-only unless it pushes |
 | 📱 **A real PWA** | Install it to the home screen. It reconnects after the phone sleeps, survives a backgrounded tab mid-operation, and asks the daemon what happened rather than spinning forever |
-| 🌐 **Private tunnel** | `--tunnel` opens a Cloudflare tunnel and prints a QR code. Your dashboard and git traffic go through your own tunnel, not through us |
+| 🌐 **Private tunnel** | `--tunnel` opens a Cloudflare tunnel; the dashboard shows its QR code. Your dashboard and git traffic go through your own tunnel, not through us |
 | 🤝 **Agents (MCP)** | `repoyeti mcp` exposes your repos to an AI agent with an approval gate on anything that mutates, so the agent asks before it commits (or asks [your own policy service](docs/APPROVAL_WEBHOOK.md), which can approve, deny or rewrite the call). The full HTTP surface is at `GET /api/openapi.json` |
 | 🛡️ **Safe by construction** | Force-push, `reset --hard` and rebase are not implemented, not hidden. Pulls are fast-forward-only and stop rather than merge when a branch has diverged |
 | 🏠 **Self-hosted** | A single compiled binary with the dashboard inside it. Local state lives in `~/.repoyeti/`; your repositories are never written to except by the git commands you ask for |
@@ -147,14 +147,14 @@ Smart Commit and AI commit messages are bring-your-own-key. There is no bundled 
    an AI agent  ──MCP (approval-gated)───────────► ┘      (one compiled binary,
                                                           dashboard embedded)
                                                               │
-                                        bun:sqlite  ◄─────────┼─────────►  simple-git
+                                            SQLite  ◄─────────┼─────────►  system git
                                      (~/.repoyeti/)           │           (your real git)
                                                               ▼
                                                     your working tree,
                                                     exactly where it already is
 ```
 
-Bun, `bun:sqlite`, Hono and `simple-git` on the daemon; a Vue 3 + Tailwind PWA on the front end, compiled into the binary. Sign-in is "Sign in with Connections" (OIDC / PKCE, zero setup) and is entirely optional. A pluggable VCS backend also supports Lore behind `REPOYETI_LORE=1`.
+Rust (axum, SQLite, your system git) on the daemon; a Vue 3 + Tailwind PWA on the front end, compiled into the binary. Sign-in is "Sign in with Connections" (OIDC / PKCE, zero setup) and is entirely optional. A pluggable VCS backend also supports Lore behind `REPOYETI_LORE=1`.
 
 ### The rules
 
@@ -174,11 +174,11 @@ Nothing is mirrored or uploaded. Git traffic goes to your own remotes with your 
 
 <br />
 
-The daemon pings Connections Studio for update checks, at most once a day at start-up and whenever you or auto-update ask for a check. That ping carries a random install id, the running version, and a coarse OS tag (e.g. `win11-26100`). From that request the server also derives and stores a coarse location (country, region, city, timezone), your network's ASN, locale, and a truncated user agent - but never an IP address. It never sends a hostname, username, file path, account, or anything about your repos.
+The daemon asks Connections Studio (and GitHub if that fails) for the latest release when the dashboard or auto-update checks for one. That request carries the running version, a coarse OS tag (e.g. `windows`), and an install id if your config has one. From that request the server also derives and stores a coarse location (country, region, city, timezone), your network's ASN, locale, and a truncated user agent - but never an IP address. It never sends a hostname, username, file path, account, or anything about your repos.
 
-Once a day it also sends counts of what was used, under the same install id: actions by name (`act.repos.pull` 4), tools an AI client ran (`mcp.<tool>`), which settings were changed and which are not at their default. A count is a name from RepoYeti's own code and a number - never a repo, branch, remote, path, commit or a setting's value. The counts wait in `~/.repoyeti/usage-counts.json`, so you can read them before they go. Separately, a start-up event and a few git actions (commit, push, pull, checkout and the like) are counted without any id at Connections analytics as they happen.
+Separately, a start-up event and some actions (git actions, refresh, MCP tool calls and the like) are counted without any id at Connections analytics as they happen. An event names the action, never a repo, branch, path or commit.
 
-Set `REPOYETI_NO_PING=1` to opt out of all of it. `DO_NOT_TRACK=1` stops the counts and events, and leaves the update check.
+Set `REPOYETI_NO_PING=1` or `DO_NOT_TRACK=1` to stop the events and the identifiers; the update check itself still runs.
 
 If you use AI Smart Commit, AI commit messages or AI conflict resolution, the changed file list and diff (or the conflicted text) goes to the AI provider *you* configured, under *your* key, and only when you press the button. Optional settings sync sends dashboard preferences - never code, credentials or paths - to Connections.
 
@@ -236,7 +236,7 @@ Prebuilt binaries cover Windows, Linux, and macOS on Apple Silicon. On Windows t
 
 <br />
 
-GitHub Desktop is a desktop app, not something you open on a phone. The GitHub mobile app browses and reviews repos hosted on github.com, but never drives git in a local working tree. RepoYeti runs on your machine, shells out to your real local git via `simple-git`, and puts that same working tree on your phone.
+GitHub Desktop is a desktop app, not something you open on a phone. The GitHub mobile app browses and reviews repos hosted on github.com, but never drives git in a local working tree. RepoYeti runs on your machine, shells out to your real local git, and puts that same working tree on your phone.
 
 </details>
 
@@ -245,7 +245,7 @@ GitHub Desktop is a desktop app, not something you open on a phone. The GitHub m
 
 <br />
 
-Not to us. Git traffic goes to your own remotes with your own credentials. AI features send the diff to the provider you configured, under your key, only when you trigger them. Beyond that there is a once-a-day anonymous version check - see [Privacy](#privacy) for the exact contents and the opt-out.
+Not to us. Git traffic goes to your own remotes with your own credentials. AI features send the diff to the provider you configured, under your key, only when you trigger them. Beyond that there is a version check and anonymous action counts - see [Privacy](#privacy) for the exact contents and the opt-out.
 
 </details>
 
@@ -276,7 +276,7 @@ What it does offer for a wrong tap is **Undo last git action** (the repo card's 
 
 Yes, from 1.0.1 onward. `repoyeti.exe`, the tray launcher `RepoYeti-Tray.exe` and the tray PowerShell scripts are Authenticode-signed as `CN=LUNARWERX LLC` through Azure Trusted Signing and RFC-3161 timestamped, so the signature stays valid after the (deliberately short-lived) certificate expires. Right-click the exe, Properties, Digital Signatures to see it.
 
-Signing is about who published the file. Integrity is handled separately and was already in place: every release publishes `SHA256SUMS.txt`, and the automatic updater fetches that manifest first, refuses a release that has no verifiable checksum, stream-hashes the download and deletes it on mismatch, and makes the new binary report the expected version before swapping it in.
+Signing is about who published the file. Integrity is handled separately and was already in place: every release publishes `SHA256SUMS.txt`, and the automatic updater fetches that manifest first, refuses a release that has no verifiable checksum, hashes the download and refuses it on mismatch, and makes the new binary report the expected version before swapping it in.
 
 </details>
 
@@ -319,7 +319,7 @@ Everything else is at [lunarwerx.com](https://lunarwerx.com) and [github.com/Lun
 
 ## ⭐ Like it? Help it grow
 
-Free for personal use, no ads, and a once-a-day version check you can switch off. If RepoYeti earns a place on your machine, a few seconds goes a long way:
+Free for personal use and no ads. If RepoYeti earns a place on your machine, a few seconds goes a long way:
 
 - ⭐ **[Star the repo](https://github.com/LunarWerxs/RepoYeti)** - the clearest signal that this is worth maintaining.
 - 💬 **[Join the Discord](https://discord.gg/PsWpeNUzhk)** - feature arguments, early builds, and somewhere to shout when something breaks.
@@ -327,7 +327,7 @@ Free for personal use, no ads, and a once-a-day version check you can switch off
 
 ## Credits
 
-[Monaco](https://microsoft.github.io/monaco-editor/) for the diffs · [Bun](https://bun.com) and [Hono](https://hono.dev) for the daemon · [`simple-git`](https://github.com/steveukx/git-js) for every git call · [Vue 3](https://vuejs.org) and [Tailwind](https://tailwindcss.com) for the dashboard · [`cloudflared`](https://github.com/cloudflare/cloudflared) for the tunnel · file-type icons from [`vscode-icons`](https://github.com/vscode-icons/vscode-icons) (artwork under CC BY-SA).
+[Monaco](https://microsoft.github.io/monaco-editor/) for the diffs · [Rust](https://www.rust-lang.org) and [axum](https://github.com/tokio-rs/axum) for the daemon · [Bun](https://bun.com) to build the dashboard · [Vue 3](https://vuejs.org) and [Tailwind](https://tailwindcss.com) for the dashboard · [`cloudflared`](https://github.com/cloudflare/cloudflared) for the tunnel · file-type icons from [`vscode-icons`](https://github.com/vscode-icons/vscode-icons) (artwork under CC BY-SA).
 
 ## What RepoYeti is
 

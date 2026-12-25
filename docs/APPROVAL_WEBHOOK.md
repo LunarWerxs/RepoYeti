@@ -14,10 +14,9 @@ turns it off again. The gate itself must be on (`mcpApprovalGate`, on by default
 set, the dashboard queue and the auto-deny and auto-approve timers are not used. The URL is never
 synced to your other machines.
 
-It applies to every agent path: `repoyeti mcp` (the stdio server an MCP client spawns) runs in its
-own process, so before each mutating call it reads the URL from the running daemon's
-`GET /api/status`. A settings change therefore reaches an agent session that is already open, and
-if that read fails the call does not run.
+It applies to every agent path: `repoyeti mcp` (the stdio server an MCP client spawns) forwards each
+call to the running daemon, which applies the webhook. A settings change therefore reaches an agent
+session that is already open. With no daemon running, mutating calls are refused.
 
 Keep secrets out of the URL. `GET /api/status` and the `PUT /api/settings` reply show it back in
 full, so a `?token=...` query string would be visible to anything that can read your settings.
