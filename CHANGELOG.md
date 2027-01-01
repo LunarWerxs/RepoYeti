@@ -6,6 +6,25 @@ All notable changes to RepoYeti are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.8.0] - 2027-01-01
+
+**TL;DR** History shows the work that is still going on, you can send an AI agent's request back with a note, and buying a commercial licence works again.
+
+### Added
+
+- **History shows what is happening now.** Requests from AI agents that wait for you, people working on the project with you, and your own uncommitted changes stand above a **now** line, each joined to its branch.
+- **See who is working where.** A project card shows how many people and agents are on it, and their initials stand on the commit they work from.
+- **Send a request back with a note.** When an AI agent asks for something, a small card says in plain words what it wants and, for a commit, which files go in. Besides Approve and Deny there is **Send back**: the agent gets your note and can try again. Your own tools can do the same: `POST /api/approvals/{id}/deny` takes an optional `{ "reason": "..." }`.
+- **Click a commit's dot in the graph** for a short preview of that commit.
+
+### Changed
+
+- **AI agents connect faster** and no longer wait when RepoYeti is not running. They are also told which tools only read and which change something.
+
+### Fixed
+
+- **Buying and licence keys work again.** The links for the yearly and the monthly licence open the shop, and you can manage a licence at [licences.lunarwerx.com](https://licences.lunarwerx.com/).
+
 ## [1.7.0] - 2026-12-25
 
 **TL;DR** Brings back everything the 1.5 rewrite had lost, from undo and AI commits to automatic updates and live collaboration, keeps what 1.4 had saved, and tidies the dashboard on phones and desktops.
@@ -2607,6 +2626,7 @@ Initial public tag of the daemon + dashboard, before the release-hardening pass.
 
 [#22]: https://github.com/LunarWerxs/RepoYeti/issues/22
 [#21]: https://github.com/LunarWerxs/RepoYeti/issues/21
+[1.8.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/LunarWerxs/RepoYeti/compare/v1.5.0...v1.5.1

@@ -1,7 +1,10 @@
 # Approval webhook
 
 The agent approval gate normally parks every mutating MCP call (commit, branch, checkout, push,
-pull, fetch) in the dashboard until you approve or deny it, or a timer does. Webhook mode hands
+pull, fetch) in the dashboard until you approve or deny it, or a timer does. In dashboard mode,
+denying a call can also carry an optional feedback note (**Send back** in the UI, or
+`POST /api/approvals/{id}/deny` with `{ "reason": "..." }`) returned directly to the waiting agent.
+Webhook mode hands
 that decision to a small service you run instead, so a rule such as "agents never push to `main`"
 or "prefix every agent commit message" is a few lines of your own code, not a feature request.
 

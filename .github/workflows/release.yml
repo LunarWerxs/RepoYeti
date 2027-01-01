@@ -213,12 +213,9 @@ jobs:
       # buys nothing THERE - it buys the first download, which is the one that decides whether a
       # stranger runs this at all.
       #
-      # ⛔ THIS STEP IS NOT THE PATH IN USE, AND IS OFF. Signing happens on the WORKSTATION, via
-      # the Connections vault's `sign_artifact` (Azure Artifact Signing account `lunawerxsigning`,
-      # profile `lunawerx-public-trust`), which reads the signing account and endpoint from Azure
-      # and leases the credential into SignTool value-blind. That is how v1.0.1's Windows assets
-      # were signed: build in CI, sign the downloaded assets locally, repack, regenerate
-      # SHA256SUMS.txt, re-upload. See docs/RELEASING.md.
+      # ⛔ THIS STEP IS NOT THE PATH IN USE, AND IS OFF. Signing happens on the WORKSTATION, with
+      # `release/sign.py` of ThatOneCopy (Connections v2; the key stays there). Build in CI, sign the
+      # downloaded files, repack, regenerate SHA256SUMS.txt, re-upload, publish.
       #
       # The reason it is not done here is deliberate: this step needs AZURE_CLIENT_SECRET as a
       # GitHub Actions secret, and the standing rule is that a secret value never passes through an
@@ -386,7 +383,8 @@ jobs:
             SHA256SUMS.txt
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
-          # A draft: the Windows and macOS programs are signed on the workstation (Connections `sign_artifact` and the
-          # `app-signing` plugin), take the place of these, SHA256SUMS.txt is made again, and only then is it published.
+          # A draft: the Windows and macOS programs are signed on the workstation (Windows: ThatOneCopy's
+          # `release/sign.py`), take the place of these, SHA256SUMS.txt is made again, and only then is it published.
+          # A Mac program that is not signed is left out: the updater would hand it to Macs that refuse to start it.
           draft: true
           fail_on_unmatched_files: true

@@ -10,9 +10,9 @@ This summary is for convenience only; the **Binding Terms** below govern your us
 
 - **Free for personal and qualified non-profit use:** Individuals using RepoYeti for personal, non-commercial purposes on their own devices, and qualified non-profit organizations (registered charities, schools/educational institutions, and non-profit public research organizations), may use RepoYeti free of charge.
 - **Commercial, business, and government use requires a paid license:** Any use by or on behalf of a for-profit business, freelancer/contractor doing paid work, commercial organization, or government office/agency requires a paid commercial license per installation:
-  - **Yearly:** US$29/year per installation: <https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a>
-  - **Monthly:** US$3/month per installation: <https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0>
-  - Manage or cancel a subscription at any time at <https://checkout.connections.icu/manage>.
+  - **Yearly:** US$29/year per installation: <https://licences.lunarwerx.com/buy/04acc04d-d53c-481c-8ea7-5fb77a7ed512>
+  - **Monthly:** US$3/month per installation: <https://licences.lunarwerx.com/buy/58804f60-ffcc-41d3-912f-0cf1c670dd76>
+  - Manage or cancel a subscription at any time at <https://licences.lunarwerx.com/>.
   - Phones and browsers that only open the dashboard are not counted as installations.
 - **No redistribution or modification:** You may not copy (except normal installation/backup), redistribute, resell, host as a service, modify, reverse engineer, or bypass license checks in RepoYeti.
 - **Earlier releases:** Versions through 0.21.5 were published under the MIT License, and versions 1.0.0 through 1.4.2 under the PolyForm Noncommercial License 1.0.0. Those terms remain in effect for those earlier copies and are preserved in [LICENSES](LICENSES).
@@ -35,7 +35,7 @@ This RepoYeti Software License Agreement ("**Agreement**") is a legal contract b
 Subject to your strict compliance with this Agreement, LunarWerx grants you a limited, non-exclusive, non-transferable, non-sublicensable, revocable license to install and run the Software solely as follows:
 
 - **2.1 Personal & Qualified Non-Profit Free Tier.** If you are an individual using the Software strictly for personal, non-commercial home or hobby purposes, or if you are a Qualified Non-Profit Organization using the Software solely for your non-commercial mission, you may install and use the Software free of charge.
-- **2.2 Paid Commercial License.** Commercial Use requires a valid, active paid Commercial License (US$29 per year or US$3 per month per Installation). While your subscription remains active and unrevoked, LunarWerx grants you the right to use the Software for Commercial Use on the number of active Installations covered by it. Subscriptions renew automatically until cancelled at <https://checkout.connections.icu/manage>.
+- **2.2 Paid Commercial License.** Commercial Use requires a valid, active paid Commercial License (US$29 per year or US$3 per month per Installation). While your subscription remains active and unrevoked, LunarWerx grants you the right to use the Software for Commercial Use on the number of active Installations covered by it. Subscriptions renew automatically until cancelled at <https://licences.lunarwerx.com/>.
 - **2.3 Prior Releases.** Releases through 0.21.5 were published under the MIT License, and releases 1.0.0 through 1.4.2 under the PolyForm Noncommercial License 1.0.0. This Agreement does not retract permissions already granted for copies of those releases.
 
 ### 3. Restrictions
@@ -80,8 +80,8 @@ This Agreement is governed by and construed in accordance with the laws of the *
 ### 11. Contact & Commercial Licensing
 
 - **Licensor:** LunarWerx LLC (trading as LunarWerx Studios) — <https://lunarwerx.com>
-- **Commercial Checkout (Yearly, US$29/yr):** <https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a>
-- **Commercial Checkout (Monthly, US$3/mo):** <https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0>
-- **Manage / Cancel Subscription:** <https://checkout.connections.icu/manage>
+- **Commercial Checkout (Yearly, US$29/yr):** <https://licences.lunarwerx.com/buy/04acc04d-d53c-481c-8ea7-5fb77a7ed512>
+- **Commercial Checkout (Monthly, US$3/mo):** <https://licences.lunarwerx.com/buy/58804f60-ffcc-41d3-912f-0cf1c670dd76>
+- **Manage / Cancel Subscription:** <https://licences.lunarwerx.com/>
 - **Licensing, Refunds & Inquiries:** <lunawerx@gmail.com>
 - **Public Issue Tracker:** <https://github.com/LunarWerxs/RepoYeti/issues>

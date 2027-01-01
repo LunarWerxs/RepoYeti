@@ -73,7 +73,7 @@ RepoYeti checks for a new version and tells you. Turn on automatic updates in Se
 |  |  |
 |---|---|
 | 📡 **Live repo grid** | Every repository under your roots, with branch, dirty count, and ahead/behind. Driven by a filesystem watcher, so it reflects a commit you made in a terminal a second ago. **Fetch all** sweeps the set with per-repo progress and a Stop button |
-| 🌿 **Git-graph history** | Lanes, merges and tags, paged lazily so a 40,000-commit repo opens as fast as a new one. Each commit shows its touched files and line delta; a commit-activity chart sits above it. Resizable, because a phone screen is short |
+| 🌿 **Git-graph history** | Lanes, merges and tags, paged lazily so a 40,000-commit repo opens as fast as a new one. Pending work (uncommitted changes, live collaborators, and agent approvals) sits above a live `now` divider with dashed connectors, branch-lane presence pills, and click-to-preview commit nodes. Each commit shows its touched files and line delta; a commit-activity chart sits above it. Resizable, because a phone screen is short |
 | 🔍 **Monaco diffs** | The real VS Code editor, not a re-implementation: syntax highlighting for everything it knows, side-by-side or inline, HEAD-↔-working-tree, and an editor you can save from |
 | 👀 **Preview a pull** | See the incoming commits, the files they touch, and any conflicts they would cause **before** you pull. Nothing is fetched, nothing is merged, nothing is written by looking |
 | 🤖 **Smart Commit (AI)** | Hands a messy working tree to your chosen model and gets back scoped commits with written messages, which you approve, edit or throw away. Also writes single commit messages and resolves conflicts. Groq, OpenAI, Claude, Gemini, OpenRouter and DeepSeek, under your own key |
@@ -83,7 +83,7 @@ RepoYeti checks for a new version and tells you. Turn on automatic updates in Se
 | ☁️ **Cloudflare Artifacts** | Repos whose remote is on [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/) push, pull and fetch with no token in the remote URL. Save one Cloudflare API token in Settings; each operation gets its own short-lived token for that one repo, read-only unless it pushes |
 | 📱 **A real PWA** | Install it to the home screen. It reconnects after the phone sleeps, survives a backgrounded tab mid-operation, and asks the daemon what happened rather than spinning forever |
 | 🌐 **Private tunnel** | `--tunnel` opens a Cloudflare tunnel; the dashboard shows its QR code. Your dashboard and git traffic go through your own tunnel, not through us |
-| 🤝 **Agents (MCP)** | `repoyeti mcp` exposes your repos to an AI agent with an approval gate on anything that mutates, so the agent asks before it commits (or asks [your own policy service](docs/APPROVAL_WEBHOOK.md), which can approve, deny or rewrite the call). The full HTTP surface is at `GET /api/openapi.json` |
+| 🤝 **Agents (MCP)** | `repoyeti mcp` exposes your repos to an AI agent with an approval gate on anything that mutates, so the agent asks before it commits (or asks [your own policy service](docs/APPROVAL_WEBHOOK.md), which can approve, deny or rewrite the call). Inline approval review cards show pending-file diff previews and an optional **Send back** feedback note returned directly to the waiting agent. The full HTTP surface is at `GET /api/openapi.json` |
 | 🛡️ **Safe by construction** | Force-push, `reset --hard` and rebase are not implemented, not hidden. Pulls are fast-forward-only and stop rather than merge when a branch has diverged |
 | 🏠 **Self-hosted** | A single compiled binary with the dashboard inside it. Local state lives in `~/.repoyeti/`; your repositories are never written to except by the git commands you ask for |
 
@@ -198,7 +198,7 @@ If you use AI Smart Commit, AI commit messages or AI conflict resolution, the ch
 
 Free for personal use and for qualified non-profits, with every feature included.
 
-Commercial use needs a licence: **[US$29/year](https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a)** or **[US$3/month](https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0)** per installation, meaning per machine running the daemon (the phones and browsers you read it on are not counted). It is a subscription, not a perpetual licence: your subscription must remain active and renewed to continue commercial use. Checkout is handled by Connections, so that is the name on the receipt. Volume pricing for a team is available - ask on [Discord](https://discord.gg/PsWpeNUzhk). Full terms: [repoyeti.com/pricing.md](https://repoyeti.com/pricing.md).
+Commercial use needs a licence: **[US$29/year](https://licences.lunarwerx.com/buy/04acc04d-d53c-481c-8ea7-5fb77a7ed512)** or **[US$3/month](https://licences.lunarwerx.com/buy/58804f60-ffcc-41d3-912f-0cf1c670dd76)** per installation, meaning per machine running the daemon (the phones and browsers you read it on are not counted). It is a subscription, not a perpetual licence: your subscription must remain active and renewed to continue commercial use. Checkout is handled by Connections, so that is the name on the receipt. Volume pricing for a team is available - ask on [Discord](https://discord.gg/PsWpeNUzhk). Full terms: [repoyeti.com/pricing.md](https://repoyeti.com/pricing.md).
 
 Nothing is ever time-limited or feature-gated, in either case. Your chosen AI provider may charge for Smart Commit usage.
 
@@ -227,7 +227,7 @@ Yes, for local repo work. Browsing repos, reading commit history and diffing nee
 
 <br />
 
-Prebuilt binaries cover Windows, Linux, and macOS on Apple Silicon. On Windows the release is a single `.exe` with no runtime to install, plus an optional system-tray build. You need `git` on `PATH`. Remote phone access additionally needs `cloudflared` installed separately; RepoYeti detects and reports if it is missing.
+Prebuilt binaries cover Windows, Linux, and macOS on Apple silicon and Intel. On Windows the release is a single `.exe` with no runtime to install, plus an optional system-tray build. You need `git` on `PATH`. Remote phone access additionally needs `cloudflared` installed separately; RepoYeti detects and reports if it is missing.
 
 </details>
 
@@ -340,7 +340,7 @@ A remote git client for an Android phone, an iPhone or any browser, and a self-h
 
 ## License
 
-Proprietary, all rights reserved by LunarWerx LLC: see [LICENSE](LICENSE). Free for personal and qualified non-profit use. Commercial, business and government use is **US$29 a year or US$3 a month per installation** ([yearly](https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a) · [monthly](https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0) · [terms](https://repoyeti.com/pricing.md)). Earlier releases keep the license they came with: [licensing details](LICENSING.md).
+Proprietary, all rights reserved by LunarWerx LLC: see [LICENSE](LICENSE). Free for personal and qualified non-profit use. Commercial, business and government use is **US$29 a year or US$3 a month per installation** ([yearly](https://licences.lunarwerx.com/buy/04acc04d-d53c-481c-8ea7-5fb77a7ed512) · [monthly](https://licences.lunarwerx.com/buy/58804f60-ffcc-41d3-912f-0cf1c670dd76) · [terms](https://repoyeti.com/pricing.md)). Earlier releases keep the license they came with: [licensing details](LICENSING.md).
 
 <div align="center">
 <br />

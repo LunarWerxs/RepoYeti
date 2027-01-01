@@ -5,8 +5,8 @@ governed by the [RepoYeti Software License Agreement (Proprietary, All Rights Re
 copyright 2026 LunarWerx LLC.
 
 - **Personal and qualified non-profit use is free.** Every feature is included.
-- **Commercial, business and government use needs a subscription:** [US$29 a year](https://checkout.connections.icu/licence/9fc37e0d-5929-498d-8dcb-2328b5b35a3a) or
-  [US$3 a month](https://checkout.connections.icu/licence/a046b5de-a5de-41bf-805d-3e0708ec43c0) per installation, meaning per computer running RepoYeti. The phones and
+- **Commercial, business and government use needs a subscription:** [US$29 a year](https://licences.lunarwerx.com/buy/04acc04d-d53c-481c-8ea7-5fb77a7ed512) or
+  [US$3 a month](https://licences.lunarwerx.com/buy/58804f60-ffcc-41d3-912f-0cf1c670dd76) per installation, meaning per computer running RepoYeti. The phones and
   browsers you open it on are not counted.
 
 This is not an open-source license. See [LICENSE](LICENSE) for the full terms.

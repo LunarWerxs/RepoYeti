@@ -4,7 +4,7 @@ RepoYeti lets you see and run the git repositories on your computer from an iPho
 
 ## What you need
 
-- A Windows, macOS (Apple Silicon) or Linux computer that stays on, with `git` installed.
+- A Windows, macOS or Linux computer that stays on, with `git` installed.
 - [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) on that computer, so the phone can reach it.
 - A phone with a browser. There is no app store download.
 
